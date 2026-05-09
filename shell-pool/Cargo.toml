@@ -1,0 +1,92 @@
+[package]
+name = "shell-pool"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[[bin]]
+name = "shell-pool"
+path = "src/main.rs"
+
+[lib]
+name = "shell_pool"
+path = "src/lib.rs"
+
+[dependencies]
+tokio = { version = "1.0", features = ["full", "process", "rt-multi-thread", "time"], optional = true }
+async-process = { path = "../../vendor/async-process" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0" }
+clap = { version = "4.0", features = ["derive"] }
+thiserror = { path = "../../vendor/thiserror" }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tokio-util = { version = "0.7", features = ["net", "codec"], optional = true }
+uuid = { version = "1.0", features = ["v4"] }
+# Smol runtime dependencies
+smol = { path = "../../vendor/smol", optional = true }
+async-executor = { path = "../../vendor/async-executor", optional = true }
+async-io = { path = "../../vendor/async-io", optional = true }
+async-net = { path = "../../vendor/async-net", optional = true }
+futures-lite = { path = "../../vendor/futures-lite", optional = true }
+async-lock = { path = "../../vendor/async-lock", optional = true }
+shlex = "1.3.0"
+choppa = { path = "../choppa", optional = true }
+
+[features]
+default = ["tokio-runtime"]
+tokio-runtime = ["tokio", "tokio-util"]
+smol-runtime = ["smol", "async-executor", "async-io", "async-net", "futures-lite", "async-lock"]
+compression = ["choppa"]
+
+[dev-dependencies]
+tempfile = { path = "../../vendor/tempfile" }
+criterion = { path = "../../vendor/criterion" }
+
+[[bench]]
+name = "concurrency"
+harness = false
+
+[[bench]]
+name = "timeout"
+harness = false
+
+[[bench]]
+name = "queueing"
+harness = false
+
+[[bench]]
+name = "safety"
+harness = false
+
+[[bench]]
+name = "resource"
+harness = false
+
+[[bench]]
+name = "comparison_bash"
+harness = false
+
+[[bench]]
+name = "comparison_python"
+harness = false
+
+[[bench]]
+name = "comparison_nodejs"
+harness = false
+
+[patch.crates-io]
+tokio = { path = "../../vendor/tokio/tokio" }
+async-process = { path = "../../vendor/async-process" }
+serde = { path = "../../vendor/serde/serde" }
+serde_json = { path = "../../vendor/serde_json" }
+clap = { path = "../../vendor/clap" }
+thiserror = { path = "../../vendor/thiserror" }
+tempfile = { path = "../../vendor/tempfile" }
+criterion = { path = "../../vendor/criterion" }
+smol = { path = "../../vendor/smol" }
+async-executor = { path = "../../vendor/async-executor" }
+async-io = { path = "../../vendor/async-io" }
+async-net = { path = "../../vendor/async-net" }
+futures-lite = { path = "../../vendor/futures-lite" }
+async-lock = { path = "../../vendor/async-lock" }

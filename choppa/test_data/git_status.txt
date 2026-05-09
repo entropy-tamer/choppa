@@ -1,0 +1,11 @@
+On branch main
+Your branch is up to date with 'origin/main'.
+
+Changes not staged for commit:
+  modified:   src/main.rs
+  modified:   src/lib.rs
+
+Untracked files:
+  src/new_file.rs
+
+nothing added to commit but untracked files present

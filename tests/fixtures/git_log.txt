@@ -1,0 +1,20 @@
+906d2df0fc Update vendor/pelican submodule to use git.sly.so/kade/pelican mirror
+94dc683a43 Temporarily remove LFS files to allow Woodpecker YAML fix push
+a410d0f589 chore: update vendor/forgejo to latest upstream (8cdfe1d57a)
+2ec0a5e95b fix: use environment with from_secret instead of secrets syntax
+4ca217b8bf Fix ansible role for blog-cms deployment
+eee07d8f06 Fix storage import in posts.py to fix test failure
+e7afe11f94 Add blog-cms to ansible deployment configuration
+1d4ce3c41d Fix blog-cms config and test API/SSG
+c064d4ec0d Complete blog-cms documentation and e2e tests
+8ced622df5 Add NLP Gateway integration to blog-cms
+270697cd82 Create blog-cms service structure
+337b78b47c Update CHANGELOG with blog-forge removal details
+d7213610a4 Remove blog-forge service and vendor Pelican
+b0b55e7a29 Add pelican as git submodule to vendor
+d8444fcb12 test: trigger pipeline after schema fix
+9d73c8383d fix: correct Woodpecker schema validation in forgejo-repository-sync.yml
+28dcf5204a test: trigger Woodpecker pipeline to verify CI/CD setup
+10c0d588db Integrate Woodpecker linter into CI/CD pipeline and .windsurf workflows
+dbffbcc7c2 test: trigger Woodpecker pipeline with Forgejo queue configuration fix
+bbadef997a test: trigger Woodpecker pipeline with Forgejo external keyword fix

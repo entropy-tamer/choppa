@@ -1,0 +1,16 @@
+   Compiling choppa v0.1.0 (/home/kade/reynard/tools/choppa)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.38s
+     Running unittests src/lib.rs (target/debug/deps/choppa-52c76c27b84c31e2)
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/filters_test.rs (target/debug/deps/filters_test-dd91e0fa0481c451)
+running 6 tests
+test test_compression_disabled ... ok
+test test_git_status_compression ... ok
+test test_json_compression ... ok
+test test_short_output_not_compressed ... ok
+test test_log_pattern_compression ... ok
+test test_redaction ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s

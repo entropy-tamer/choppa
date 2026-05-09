@@ -1,0 +1,6 @@
+[tarpaulin]
+out = ["Html", "Xml"]
+output-dir = "./coverage"
+exclude = ["benches/*"]
+timeout = "300s"
+test-threads = "num_cpus"
