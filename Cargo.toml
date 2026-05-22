@@ -13,16 +13,16 @@ serde = { version = "1.0", features = ["derive"], package = "serde", git = "http
 serde_json = { version = "1.0", git = "https://git.sly.so/kade/serde_json" }
 regex = { version = "1.10", git = "https://git.sly.so/kade/regex" }
 lazy_static = "1.4"
-thiserror = { version = "1.0", git = "https://git.sly.so/kade/thiserror" }
+thiserror = { version = "2.0.18", git = "https://git.sly.so/kade/thiserror" }
 tracing = { version = "0.1", package = "tracing", git = "https://git.sly.so/kade/tracing" }
 
 # Smol runtime dependencies
-smol = { version = "1.0", package = "smol", git = "https://git.sly.so/kade/smol", optional = true }
-async-executor = { version = "1.0", git = "https://git.sly.so/kade/async-executor", optional = true }
-async-io = { version = "1.0", git = "https://git.sly.so/kade/async-io", optional = true }
-async-net = { version = "1.0", git = "https://git.sly.so/kade/async-net", optional = true }
-futures-lite = { version = "1.0", git = "https://git.sly.so/kade/futures-lite", optional = true }
-async-lock = { version = "3.0", git = "https://git.sly.so/kade/async-lock", optional = true }
+smol = { version = "2.0.2", package = "smol", git = "https://git.sly.so/kade/smol", optional = true }
+async-executor = { version = "1.14.0", git = "https://git.sly.so/kade/async-executor", optional = true }
+async-io = { version = "2.6.0", git = "https://git.sly.so/kade/async-io", optional = true }
+async-net = { version = "2.0.0", git = "https://git.sly.so/kade/async-net", optional = true }
+futures-lite = { version = "2.6.1", git = "https://git.sly.so/kade/futures-lite", optional = true }
+async-lock = { version = "3.4.2", git = "https://git.sly.so/kade/async-lock", optional = true }
 
 [features]
 default = ["smol-runtime"]
@@ -30,8 +30,8 @@ smol-runtime = ["smol", "async-executor", "async-io", "async-net", "futures-lite
 tokio-runtime = []  # Future issue #637
 
 [dev-dependencies]
-tempfile = { version = "3.0", git = "https://git.sly.so/kade/tempfile" }
-criterion = { version = "0.5", git = "https://git.sly.so/kade/criterion" }
+tempfile = { version = "3.27.0", git = "https://git.sly.so/kade/tempfile" }
+criterion = { version = "0.8.2", git = "https://git.sly.so/kade/criterion" }
 
 [[bench]]
 name = "filter_benchmarks"
