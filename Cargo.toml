@@ -9,20 +9,20 @@ name = "choppa"
 path = "src/lib.rs"
 
 [dependencies]
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-regex = "1.10"
+serde = { version = "1.0", features = ["derive"], package = "serde", git = "https://git.sly.so/kade/serde" }
+serde_json = { version = "1.0", git = "https://git.sly.so/kade/serde_json" }
+regex = { version = "1.10", git = "https://git.sly.so/kade/regex" }
 lazy_static = "1.4"
-thiserror = { path = "../../vendor/thiserror" }
-tracing = "0.1"
+thiserror = { version = "1.0", git = "https://git.sly.so/kade/thiserror" }
+tracing = { version = "0.1", package = "tracing", git = "https://git.sly.so/kade/tracing" }
 
 # Smol runtime dependencies
-smol = { path = "../../vendor/smol", optional = true }
-async-executor = { path = "../../vendor/async-executor", optional = true }
-async-io = { path = "../../vendor/async-io", optional = true }
-async-net = { path = "../../vendor/async-net", optional = true }
-futures-lite = { path = "../../vendor/futures-lite", optional = true }
-async-lock = { path = "../../vendor/async-lock", optional = true }
+smol = { version = "1.0", package = "smol", git = "https://git.sly.so/kade/smol", optional = true }
+async-executor = { version = "1.0", git = "https://git.sly.so/kade/async-executor", optional = true }
+async-io = { version = "1.0", git = "https://git.sly.so/kade/async-io", optional = true }
+async-net = { version = "1.0", git = "https://git.sly.so/kade/async-net", optional = true }
+futures-lite = { version = "1.0", git = "https://git.sly.so/kade/futures-lite", optional = true }
+async-lock = { version = "3.0", git = "https://git.sly.so/kade/async-lock", optional = true }
 
 [features]
 default = ["smol-runtime"]
@@ -30,8 +30,8 @@ smol-runtime = ["smol", "async-executor", "async-io", "async-net", "futures-lite
 tokio-runtime = []  # Future issue #637
 
 [dev-dependencies]
-tempfile = { path = "../../vendor/tempfile" }
-criterion = { path = "../../vendor/criterion" }
+tempfile = { version = "3.0", git = "https://git.sly.so/kade/tempfile" }
+criterion = { version = "0.5", git = "https://git.sly.so/kade/criterion" }
 
 [[bench]]
 name = "filter_benchmarks"
@@ -44,14 +44,3 @@ harness = false
 [[bench]]
 name = "compression_bench"
 harness = false
-
-[patch.crates-io]
-thiserror = { path = "../../vendor/thiserror" }
-tempfile = { path = "../../vendor/tempfile" }
-criterion = { path = "../../vendor/criterion" }
-smol = { path = "../../vendor/smol" }
-async-executor = { path = "../../vendor/async-executor" }
-async-io = { path = "../../vendor/async-io" }
-async-net = { path = "../../vendor/async-net" }
-futures-lite = { path = "../../vendor/futures-lite" }
-async-lock = { path = "../../vendor/async-lock" }
