@@ -1,2 +1,0 @@
-   Compiling choppa v0.1.0 (/home/kade/reynard/tools/choppa)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.45s
