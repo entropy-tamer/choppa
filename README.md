@@ -194,47 +194,41 @@ Each filter produces a structured result with metadata:
 
 ```mermaid
 classDiagram
-    class CompressionResult {
-        +String compressed
-        +usize original_size
-        +usize compressed_size
-        +f64 compression_ratio
-        +u64 duration_ms
-        +String filter_used
-    }
+    class CompressionResult
+        CompressionResult : +String compressed
+        CompressionResult : +usize original_size
+        CompressionResult : +usize compressed_size
+        CompressionResult : +f64 compression_ratio
+        CompressionResult : +u64 duration_ms
+        CompressionResult : +String filter_used
     
-    class Compressor {
-        +Config config
-        +new(Config) Compressor
-        +compress(&str, &str, bool) Option~CompressionResult~
-    }
+    class Compressor
+        Compressor : +Config config
+        Compressor : +new(Config) Compressor
+        Compressor : +compress(&str, &str, bool) Option~CompressionResult~
     
-    class Config {
-        +bool enabled
-        +CompressionMode mode
-        +CompressionLevel default_level
-        +HashMap~String, CommandConfig~ command_overrides
-        +Vec~String~ disabled_commands
-    }
+    class Config
+        Config : +bool enabled
+        Config : +CompressionMode mode
+        Config : +CompressionLevel default_level
+        Config : +HashMap~String, CommandConfig~ command_overrides
+        Config : +Vec~String~ disabled_commands
     
-    class CommandCompressionConfig {
-        +bool enabled
-        +CompressionLevel level
-        +Vec~String~ custom_filters
-    }
+    class CommandCompressionConfig
+        CommandCompressionConfig : +bool enabled
+        CommandCompressionConfig : +CompressionLevel level
+        CommandCompressionConfig : +Vec~String~ custom_filters
     
-    enum CompressionMode {
-        Off
-        Conservative
-        Aggressive
-    }
+    enum CompressionMode
+        CompressionMode : Off
+        CompressionMode : Conservative
+        CompressionMode : Aggressive
     
-    enum CompressionLevel {
-        None
-        Low
-        Medium
-        High
-    }
+    enum CompressionLevel
+        CompressionLevel : None
+        CompressionLevel : Low
+        CompressionLevel : Medium
+        CompressionLevel : High
     
     Compressor --> Config
     Config --> CommandCompressionConfig
@@ -272,7 +266,7 @@ flowchart TD
         E1
         E3[Pattern: timestamps + levels]
         E4[Pattern: 20+ lines, 500+ chars]
-        C5[Pattern: starts with { or []]
+        C5[Pattern: starts with brace or bracket]
         C6[serde_json parsing]
         E3 --> E1
         E4 --> E1
