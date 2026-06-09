@@ -40,6 +40,7 @@ fn safe_extract(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
+#[must_use] 
 pub fn compress_app_list(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -89,6 +90,7 @@ pub fn compress_app_list(output: &str, _is_stderr: bool) -> Option<String> {
     Some(out.join("\n"))
 }
 
+#[must_use] 
 pub fn compress_app_sync(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -125,7 +127,7 @@ pub fn compress_app_sync(output: &str, _is_stderr: bool) -> Option<String> {
                     let kind = fields[2];
                     let name = fields[4];
                     let status = fields[5];
-                    resources.push(format!("{}/{} {}", kind, name, status));
+                    resources.push(format!("{kind}/{name} {status}"));
                 }
                 continue;
             }
@@ -143,10 +145,10 @@ pub fn compress_app_sync(output: &str, _is_stderr: bool) -> Option<String> {
         out.push(resources.join("\n"));
     }
     if !sync_status.is_empty() {
-        out.push(format!("Sync: {}", sync_status));
+        out.push(format!("Sync: {sync_status}"));
     }
     if !health_status.is_empty() {
-        out.push(format!("Health: {}", health_status));
+        out.push(format!("Health: {health_status}"));
     }
 
     if out.is_empty() {
@@ -156,6 +158,7 @@ pub fn compress_app_sync(output: &str, _is_stderr: bool) -> Option<String> {
     Some(out.join("\n"))
 }
 
+#[must_use] 
 pub fn compress_app_get(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -185,10 +188,10 @@ pub fn compress_app_get(output: &str, _is_stderr: bool) -> Option<String> {
             }
         }
         let lower = t.to_lowercase();
-        if lower.contains("degraded") || lower.contains("error") || lower.contains("failed") {
-            if out.is_empty() || out.last() != Some(&t.to_string()) {
-                out.push(t.to_string());
-            }
+        if (lower.contains("degraded") || lower.contains("error") || lower.contains("failed"))
+            && (out.is_empty() || out.last() != Some(&t.to_string()))
+        {
+            out.push(t.to_string());
         }
     }
 

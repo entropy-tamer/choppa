@@ -2,6 +2,7 @@ fn looks_like_git_log_output(output: &str) -> bool {
     output.contains("commit ") || output.lines().any(|line| line.starts_with("commit "))
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

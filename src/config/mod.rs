@@ -1,31 +1,21 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum CompressionMode {
     Off,
+    #[default]
     Conservative,
     Aggressive,
 }
 
-impl Default for CompressionMode {
-    fn default() -> Self {
-        CompressionMode::Conservative
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum CompressionLevel {
     None,
     Low,
+    #[default]
     Medium,
     High,
-}
-
-impl Default for CompressionLevel {
-    fn default() -> Self {
-        CompressionLevel::Medium
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -67,6 +57,7 @@ impl Default for Config {
 }
 
 impl Config {
+    #[must_use]
     pub fn is_command_enabled(&self, command: &str) -> bool {
         if !self.enabled {
             return false;
@@ -81,6 +72,7 @@ impl Config {
         true
     }
 
+    #[must_use]
     pub fn get_command_config(&self, command: &str) -> CommandCompressionConfig {
         self.command_overrides
             .get(command)

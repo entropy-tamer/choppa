@@ -5,6 +5,7 @@ fn looks_like_ruff_output(output: &str) -> bool {
     output.contains(": E") || output.contains(": F") || output.contains(": W") || output.contains("Found")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -61,7 +62,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let mut code_msg: HashMap<String, String> = HashMap::new();
     for p in &problems {
         let loc = format!("{}:{}", p.file, p.line);
-        code_map.entry(p.code.clone()).or_insert_with(Vec::new).push(loc);
+        code_map.entry(p.code.clone()).or_default().push(loc);
         if !code_msg.contains_key(&p.code) {
             code_msg.insert(p.code.clone(), p.msg.clone());
         }

@@ -10,6 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -59,7 +60,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             }
         }
 
-        let entry = format!("{} {} {}", image, size, created_by);
+        let entry = format!("{image} {size} {created_by}");
         out.push(entry.trim().to_string());
     }
 
@@ -67,6 +68,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    out.push(format!("{} layers (non-zero)", count));
+    out.push(format!("{count} layers (non-zero)"));
     Some(out.join("\n"))
 }

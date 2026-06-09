@@ -1,7 +1,8 @@
 use regex::Regex;
+use std::sync::LazyLock;
 
-lazy_static::lazy_static! {
-    static ref SENSITIVE_KEYWORDS: Vec<&'static str> = vec![
+static SENSITIVE_KEYWORDS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
+    vec![
         "authorization",
         "cookie",
         "set-cookie",
@@ -20,14 +21,15 @@ lazy_static::lazy_static! {
         "private_key",
         "client_secret",
         "db_password",
-    ];
+    ]
+});
 
-    static ref SENSITIVE_HEADERS_RE: Regex = {
-        let pattern = format!(r"(?mi)^([<>* ]*)({})(:).*$", SENSITIVE_KEYWORDS.join("|"));
-        Regex::new(&pattern).expect("operation should succeed")
-    };
-}
+static SENSITIVE_HEADERS_RE: LazyLock<Regex> = LazyLock::new(|| {
+    let pattern = format!(r"(?mi)^([<>* ]*)({})(:).*$", SENSITIVE_KEYWORDS.join("|"));
+    Regex::new(&pattern).expect("operation should succeed")
+});
 
+#[must_use] 
 pub fn redact_headers(output: &str) -> String {
     SENSITIVE_HEADERS_RE.replace_all(output, "${1}${2}: [REDACTED]").to_string()
 }
@@ -68,7 +70,7 @@ fn redact_env_list(value: &serde_json::Value) -> serde_json::Value {
                 if let serde_json::Value::String(s) = item {
                     if let Some((key, _)) = s.split_once('=') {
                         if is_sensitive_key(key) {
-                            serde_json::Value::String(format!("{}=[REDACTED]", key))
+                            serde_json::Value::String(format!("{key}=[REDACTED]"))
                         } else {
                             item.clone()
                         }

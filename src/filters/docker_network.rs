@@ -10,6 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -48,8 +49,8 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             String::new()
         };
 
-        let entry = format!("{} ({})", name, driver);
-        let entry = if !scope.is_empty() { format!("{} {}", entry, scope) } else { entry };
+        let entry = format!("{name} ({driver})");
+        let entry = if scope.is_empty() { entry } else { format!("{entry} {scope}") };
         out.push(entry);
     }
 
@@ -57,6 +58,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return Some("no networks".to_string());
     }
 
-    out.push(format!("{} networks", count));
+    out.push(format!("{count} networks"));
     Some(out.join("\n"))
 }

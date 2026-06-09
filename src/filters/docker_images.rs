@@ -10,6 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -60,21 +61,21 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         let size = extract_column(line, size_idx, line.len());
 
         if repo == "<none>" || tag == "<none>" {
-            none_entries.push(format!("{}:{} {}", repo, tag, size));
+            none_entries.push(format!("{repo}:{tag} {size}"));
             continue;
         }
 
-        tagged.push(format!("{}:{} {}", repo, tag, size));
+        tagged.push(format!("{repo}:{tag} {size}"));
     }
 
-    let mut result = if !tagged.is_empty() { tagged.clone() } else { none_entries.clone() };
+    let mut result = if tagged.is_empty() { none_entries.clone() } else { tagged.clone() };
 
     let total = tagged.len() + none_entries.len();
     if total == 0 {
         return None;
     }
 
-    result.push(format!("{} images total", total));
+    result.push(format!("{total} images total"));
     Some(result.join("\n"))
 }
 
@@ -91,7 +92,7 @@ fn filter_docker_images_new_format(lines: &[&str]) -> Option<String> {
     // Bound disk usage column end
     let disk_end = match content_idx {
         Some(content_idx) => {
-            if disk_idx.map(|d| content_idx > d).unwrap_or(true) {
+            if disk_idx.is_none_or(|d| content_idx > d) {
                 content_idx
             } else {
                 header.len()
@@ -107,7 +108,7 @@ fn filter_docker_images_new_format(lines: &[&str]) -> Option<String> {
         }
         let name = extract_column(line, image_idx, name_end).trim().to_string();
         let disk = extract_column(line, disk_idx.unwrap_or(0), disk_end).trim().to_string();
-        images.push(format!("{} {}", name, disk));
+        images.push(format!("{name} {disk}"));
     }
 
     if images.is_empty() {

@@ -2,6 +2,7 @@ fn looks_like_git_branch_output(output: &str) -> bool {
     output.contains("* ") || output.contains("remotes/")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -22,8 +23,8 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         if name.is_empty() {
             continue;
         }
-        if name.starts_with("* ") {
-            current = name[2..].to_string();
+        if let Some(stripped) = name.strip_prefix("* ") {
+            current = stripped.to_string();
         } else if name.starts_with("remotes/") {
             remote.push(name.to_string());
         } else {
@@ -32,7 +33,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     // Short output - show current first + local branches
-    let total_branches = local.len() + remote.len() + if current.is_empty() { 0 } else { 1 };
+    let total_branches = local.len() + remote.len() + usize::from(!current.is_empty());
     if total_branches <= 10 {
         let mut result = String::new();
         if !current.is_empty() {
@@ -82,7 +83,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
                 if let Some(idx2) = rest.find('/') {
                     let rest = &rest[idx2 + 1..];
                     if let Some(slash_idx) = rest.find('/') {
-                        let prefix = &rest[..slash_idx + 1];
+                        let prefix = &rest[..=slash_idx];
                         *prefix_counts.entry(prefix.to_string()).or_insert(0) += 1;
                     } else {
                         *prefix_counts.entry("other".to_string()).or_insert(0) += 1;
@@ -94,7 +95,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         if !prefix_counts.is_empty() {
             result.push_str(": ");
             let parts: Vec<String> = prefix_counts.iter()
-                .map(|(prefix, count)| format!("{}({})", prefix, count))
+                .map(|(prefix, count)| format!("{prefix}({count})"))
                 .collect();
             result.push_str(&parts.join(", "));
         }

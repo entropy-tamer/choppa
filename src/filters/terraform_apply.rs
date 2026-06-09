@@ -19,6 +19,7 @@ fn map_tf_apply_action(completion: &str) -> String {
     }
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -75,7 +76,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             let resource = caps[1].to_string();
             let action = map_tf_apply_action(&caps[2]);
             let timing = caps[3].to_string();
-            completed.insert(resource.clone(), format!("{} ({})", action, timing));
+            completed.insert(resource.clone(), format!("{action} ({timing})"));
             in_progress.remove(&resource);
             continue;
         }
@@ -88,13 +89,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     // Build resource lines from completed actions
     for (resource, info) in &completed {
-        resources.push(format!("{}: {}", resource, info));
+        resources.push(format!("{resource}: {info}"));
     }
 
     // Add in-progress resources that never completed (likely errors)
     for (resource, action) in &in_progress {
         if !completed.contains_key(resource) {
-            resources.push(format!("{}: {} (incomplete)", resource, action));
+            resources.push(format!("{resource}: {action} (incomplete)"));
         }
     }
 

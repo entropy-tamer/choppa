@@ -10,6 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -38,13 +39,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
         let driver = extract_column(line, driver_idx, name_idx);
         let name = extract_column(line, name_idx, line.len());
-        out.push(format!("{} ({})", name, driver));
+        out.push(format!("{name} ({driver})"));
     }
 
     if count == 0 {
         return None;
     }
 
-    out.push(format!("{} volumes", count));
+    out.push(format!("{count} volumes"));
     Some(out.join("\n"))
 }

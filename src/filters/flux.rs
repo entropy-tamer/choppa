@@ -40,6 +40,7 @@ fn safe_extract(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
+#[must_use] 
 pub fn compress_get(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -114,6 +115,7 @@ pub fn compress_get(output: &str, _is_stderr: bool) -> Option<String> {
     Some(out.join("\n"))
 }
 
+#[must_use] 
 pub fn compress_reconcile(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -147,18 +149,16 @@ pub fn compress_reconcile(output: &str, _is_stderr: bool) -> Option<String> {
             continue;
         }
 
-        if !succeeded {
-            if t.starts_with("►") || t.starts_with("◎") {
-                errors.push(t.to_string());
-            }
+        if !succeeded && (t.starts_with("►") || t.starts_with("◎")) {
+            errors.push(t.to_string());
         }
     }
 
     let mut out = Vec::new();
-    if !errors.is_empty() {
-        out.extend(errors);
-    } else {
+    if errors.is_empty() {
         out.extend(successes);
+    } else {
+        out.extend(errors);
     }
 
     if out.is_empty() {

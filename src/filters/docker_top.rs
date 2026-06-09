@@ -1,3 +1,4 @@
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -22,13 +23,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    for i in 0..head_count {
-        out.push(data_lines[i].to_string());
+    for item in data_lines.iter().take(head_count) {
+        out.push(item.to_string());
     }
     let hidden = data_lines.len() - head_count - tail_count;
-    out.push(format!("... ({} processes hidden)", hidden));
-    for i in (data_lines.len() - tail_count)..data_lines.len() {
-        out.push(data_lines[i].to_string());
+    out.push(format!("... ({hidden} processes hidden)"));
+    for item in data_lines.iter().skip(data_lines.len() - tail_count) {
+        out.push(item.to_string());
     }
     out.push(format!("{} processes total", data_lines.len()));
 

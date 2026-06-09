@@ -22,9 +22,9 @@ fn parse_status_file(line: &str) -> Option<String> {
         if line.starts_with(prefix) {
             let name = line.trim_start_matches(prefix).trim();
             return Some(if *prefix == "deleted:" {
-                format!("{} (deleted)", name)
+                format!("{name} (deleted)")
             } else if *prefix == "new file:" {
-                format!("{} (new)", name)
+                format!("{name} (new)")
             } else {
                 name.to_string()
             });
@@ -33,6 +33,7 @@ fn parse_status_file(line: &str) -> Option<String> {
     None
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -86,12 +87,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
                     unstaged.push(f);
                 }
             }
-            Some(GitSection::Untracked) => {
-                // Untracked files are just indented names
-                if line.starts_with('\t') || line.starts_with("  ") {
-                    untracked.push(trimmed_line.to_string());
-                }
+            Some(GitSection::Untracked) if line.starts_with('\t') || line.starts_with("  ") => {
+                untracked.push(trimmed_line.to_string());
             }
+            Some(GitSection::Untracked) => {}
             None => {}
         }
     }

@@ -10,6 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -56,8 +57,8 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             String::new()
         };
 
-        let entry = format!("{} {} {}", name, cpu, mem);
-        let entry = if !pids.is_empty() { format!("{} pids:{}", entry, pids) } else { entry };
+        let entry = format!("{name} {cpu} {mem}");
+        let entry = if pids.is_empty() { entry } else { format!("{entry} pids:{pids}") };
         out.push(entry);
     }
 
@@ -65,6 +66,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return Some("no containers".to_string());
     }
 
-    out.push(format!("{} containers", count));
+    out.push(format!("{count} containers"));
     Some(out.join("\n"))
 }

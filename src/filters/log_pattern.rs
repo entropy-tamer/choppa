@@ -1,7 +1,8 @@
 use regex::Regex;
+use std::sync::LazyLock;
 
-lazy_static::lazy_static! {
-    static ref PATTERN_REGEXES: Vec<Regex> = vec![
+static PATTERN_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+    vec![
         Regex::new(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}").expect("operation should succeed"),
         Regex::new(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?\b").expect("operation should succeed"),
         Regex::new(r"\b\d+(\.\d+)?(ms|ns|us|µs|s|m|h)\b").expect("operation should succeed"),
@@ -11,11 +12,12 @@ lazy_static::lazy_static! {
         Regex::new(r"(\w+=)\S+").expect("operation should succeed"),
         Regex::new(r#"['"][^'"]*['"]"#).expect("operation should succeed"),
         Regex::new(r"\b\d+(\.\d+)?\b").expect("operation should succeed"),
-    ];
-}
+    ]
+});
 
 const PLACEHOLDER: &str = "<*>";
 
+#[must_use] 
 pub fn compress_log_patterns(lines: &[&str]) -> Option<String> {
     if lines.len() < 10 {
         return None;

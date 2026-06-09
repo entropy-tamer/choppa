@@ -4,6 +4,7 @@ fn looks_like_terraform_init_output(output: &str) -> bool {
     output.contains("Installing") || output.contains("Terraform has been successfully initialized")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -60,7 +61,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         let mut provider_list: Vec<_> = providers.iter().collect();
         provider_list.sort_by_key(|(k, _)| *k);
         for (provider, version) in provider_list {
-            out.push(format!("{} {}", provider, version));
+            out.push(format!("{provider} {version}"));
         }
     }
 

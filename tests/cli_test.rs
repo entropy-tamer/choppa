@@ -1,11 +1,23 @@
 use std::process::Command;
-use std::env;
+use std::path::PathBuf;
+use std::io::Write;
+
+fn binary_path() -> PathBuf {
+    // Derive binary path from the test binary's location.
+    // Test binary: target/debug/deps/<test>-<hash>
+    // Main binary: target/debug/choppa-cli
+    let exe = std::env::current_exe().expect("failed to get test binary path");
+    let target_dir = exe.parent()  // deps/
+        .and_then(|p| p.parent())  // debug/
+        .expect("failed to derive target directory");
+    target_dir.join("choppa-cli")
+}
 
 #[test]
 fn test_cli_no_stats() {
     let docker_images = "REPOSITORY\tTAG\tIMAGE ID\tCREATED\tSIZE\nubuntu\tlatest\tabc123\t2 days ago\t65.4MB\nalpine\t3.14\tdef456\t1 week ago\t5.6MB";
     
-    let mut child = Command::new(env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".to_string()) + "/release/choppa-cli")
+    let mut child = Command::new(binary_path())
         .arg("docker images")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -15,7 +27,6 @@ fn test_cli_no_stats() {
 
     {
         let stdin = child.stdin.as_mut().expect("Failed to open stdin");
-        use std::io::Write;
         stdin.write_all(docker_images.as_bytes()).expect("Failed to write to stdin");
     }
 
@@ -41,7 +52,7 @@ fn test_cli_no_stats() {
 fn test_cli_with_stats() {
     let docker_images = "REPOSITORY\tTAG\tIMAGE ID\tCREATED\tSIZE\nubuntu\tlatest\tabc123\t2 days ago\t65.4MB\nalpine\t3.14\tdef456\t1 week ago\t5.6MB";
     
-    let mut child = Command::new(env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".to_string()) + "/release/choppa-cli")
+    let mut child = Command::new(binary_path())
         .arg("--stats")
         .arg("docker images")
         .stdin(std::process::Stdio::piped())
@@ -52,7 +63,6 @@ fn test_cli_with_stats() {
 
     {
         let stdin = child.stdin.as_mut().expect("Failed to open stdin");
-        use std::io::Write;
         stdin.write_all(docker_images.as_bytes()).expect("Failed to write to stdin");
     }
 
@@ -79,7 +89,7 @@ fn test_cli_with_stats() {
 fn test_cli_no_compression_with_stats() {
     let no_match_output = "This is just some random text that doesn't match any filter patterns";
     
-    let mut child = Command::new(env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".to_string()) + "/release/choppa-cli")
+    let mut child = Command::new(binary_path())
         .arg("--stats")
         .arg("random command")
         .stdin(std::process::Stdio::piped())
@@ -90,7 +100,6 @@ fn test_cli_no_compression_with_stats() {
 
     {
         let stdin = child.stdin.as_mut().expect("Failed to open stdin");
-        use std::io::Write;
         stdin.write_all(no_match_output.as_bytes()).expect("Failed to write to stdin");
     }
 
@@ -110,14 +119,14 @@ fn test_cli_no_compression_with_stats() {
 
 #[test]
 fn test_cli_help() {
-    let output = Command::new(env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".to_string()) + "/release/choppa-cli")
+    let output = Command::new(binary_path())
         .arg("--help")
         .output()
         .expect("Failed to run choppa-cli --help");
     
     assert!(output.status.success());
     
-    let stdout = String::from_utf8(output.stdout).expect("Invalid UTF-8 in stdout");
+    let _stdout = String::from_utf8(output.stdout).expect("Invalid UTF-8 in stdout");
     let stderr = String::from_utf8(output.stderr).expect("Invalid UTF-8 in stderr");
     
     // Should contain help text (help goes to stderr)
@@ -128,7 +137,7 @@ fn test_cli_help() {
 
 #[test]
 fn test_cli_error_no_command() {
-    let output = Command::new(env::var("CARGO_TARGET_DIR").unwrap_or_else(|_| "target".to_string()) + "/release/choppa-cli")
+    let output = Command::new(binary_path())
         .arg("--stats")
         .output()
         .expect("Failed to run choppa-cli --stats");

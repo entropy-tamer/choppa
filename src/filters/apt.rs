@@ -2,6 +2,7 @@ fn looks_like_apt_output(output: &str) -> bool {
     output.contains("Setting up") || output.contains("Installing") || output.contains("upgraded")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

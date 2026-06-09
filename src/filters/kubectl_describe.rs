@@ -2,6 +2,7 @@ fn looks_like_kubectl_describe_output(output: &str) -> bool {
     output.contains("Name:") || output.contains("Namespace:") || output.contains("Labels:")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -93,9 +94,9 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             if is_top_level {
                 in_volumes = false;
             } else {
-                let indent = line.len() - line.trim_start_matches(|c| c == ' ' || c == '\t').len();
+                let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
                 if indent <= 2 && trimmed.ends_with(':') {
-                    out.push(format!("  {}", trimmed));
+                    out.push(format!("  {trimmed}"));
                 }
                 continue;
             }
@@ -124,7 +125,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         // Strip verbose container sub-keys
         if !is_top_level {
             for sk in &describe_strip_keys {
-                if trimmed == *sk || trimmed.starts_with(&format!("{} ", sk)) {
+                if trimmed == *sk || trimmed.starts_with(&format!("{sk} ")) {
                     skip_sub_key = true;
                     break;
                 }
@@ -133,7 +134,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
         // When in a sub-key skip, detect end by finding next peer-level key
         if skip_sub_key {
-            let indent = line.len() - line.trim_start_matches(|c| c == ' ' || c == '\t').len();
+            let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
             if is_top_level {
                 skip_sub_key = false;
             } else if indent <= 4 && trimmed.contains(':') {
@@ -141,7 +142,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
                 skip_sub_key = false;
                 // Check if this new sub-key should also be skipped
                 for sk in &describe_strip_keys {
-                    if trimmed == *sk || trimmed.starts_with(&format!("{} ", sk)) {
+                    if trimmed == *sk || trimmed.starts_with(&format!("{sk} ")) {
                         skip_sub_key = true;
                         break;
                     }
@@ -163,7 +164,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !event_warnings.is_empty() || !event_normals.is_empty() {
         out.push("Events:".to_string());
         for w in &event_warnings {
-            out.push(format!("  {}", w));
+            out.push(format!("  {w}"));
         }
         // Keep last 5 normal events
         let start = if event_normals.len() > 5 {
@@ -172,10 +173,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             0
         };
         if start > 0 {
-            out.push(format!("  ({} earlier Normal events hidden)", start));
+            out.push(format!("  ({start} earlier Normal events hidden)"));
         }
         for n in &event_normals[start..] {
-            out.push(format!("  {}", n));
+            out.push(format!("  {n}"));
         }
     }
 

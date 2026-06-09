@@ -2,6 +2,7 @@ fn looks_like_docker_pull_output(output: &str) -> bool {
     output.contains("Pulling from") || output.contains("Digest:") || output.contains("Status:")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

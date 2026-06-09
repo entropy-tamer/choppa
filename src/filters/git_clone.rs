@@ -2,6 +2,7 @@ fn looks_like_git_clone_output(output: &str) -> bool {
     output.contains("Cloning into") || output.contains("remote:")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

@@ -4,6 +4,7 @@ fn looks_like_npm_install_output(output: &str) -> bool {
     output.contains("added") || output.contains("removed") || output.contains("changed") || output.contains("updated")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -87,10 +88,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         let summary = parts.join(", ");
-        if !audit_line.is_empty() {
-            out.push_str(&format!("{} ({})", summary, audit_line));
-        } else {
+        if audit_line.is_empty() {
             out.push_str(&summary);
+        } else {
+            out.push_str(&format!("{summary} ({audit_line})"));
         }
     } else if errors.is_empty() && warnings.is_empty() {
         return None;
@@ -98,7 +99,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     // Append errors
     for e in &errors {
-        out.push_str(&format!("\n{}", e));
+        out.push_str(&format!("\n{e}"));
     }
 
     // Condense warnings to a grouped count by type
@@ -118,13 +119,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
         let mut parts = Vec::new();
         if deprecated > 0 {
-            parts.push(format!("{} deprecated", deprecated));
+            parts.push(format!("{deprecated} deprecated"));
         }
         if engine_incompat > 0 {
-            parts.push(format!("{} engine incompatibility", engine_incompat));
+            parts.push(format!("{engine_incompat} engine incompatibility"));
         }
         if other > 0 {
-            parts.push(format!("{} other", other));
+            parts.push(format!("{other} other"));
         }
         if parts.len() == 1 {
             out.push_str(&format!("\n{} warnings", parts[0]));

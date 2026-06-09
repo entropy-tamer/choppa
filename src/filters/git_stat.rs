@@ -15,6 +15,7 @@ fn looks_like_git_stat_output(s: &str) -> bool {
     false
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_git_stat_output(output) {
         return None;
@@ -51,7 +52,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    files.sort_by(|a, b| b.changes.cmp(&a.changes));
+    files.sort_by_key(|b| std::cmp::Reverse(b.changes));
 
     const TOP_N: usize = 5;
     let limit = TOP_N.min(files.len());

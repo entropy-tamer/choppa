@@ -10,7 +10,7 @@ fn strip_ansi(s: &str) -> String {
     let mut chars = s.chars().peekable();
     while let Some(c) = chars.next() {
         if c == '\x1b' {
-            if let Some(&'[') = chars.peek() {
+            if chars.peek() == Some(&'[') {
                 chars.next();
                 // Skip until 'm'
                 while let Some(&next) = chars.peek() {
@@ -27,6 +27,7 @@ fn strip_ansi(s: &str) -> String {
     result
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = strip_ansi(output.trim());
     if trimmed.is_empty() {
@@ -37,7 +38,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     let re_golangci_issue = Regex::new(r"^(.+\.go:\d+(?::\d+)?): .+ \((\w+)\)\s*$").ok()?;
-    let re_golangci_summary = Regex::new(r"^(\d+) issues?\.$").ok()?;
 
     let lines: Vec<&str> = trimmed.lines().collect();
 
@@ -55,7 +55,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             if !linter_locs.contains_key(&linter) {
                 linter_order.push(linter.clone());
             }
-            linter_locs.entry(linter).or_insert_with(Vec::new).push(loc);
+            linter_locs.entry(linter).or_default().push(loc);
         }
     }
 
@@ -87,7 +87,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     out.push(String::new());
-    out.push(format!("{} issue(s)", total_issues));
+    out.push(format!("{total_issues} issue(s)"));
 
     Some(out.join("\n"))
 }

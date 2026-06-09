@@ -4,6 +4,7 @@ fn looks_like_composer_output(output: &str) -> bool {
     output.contains("Package operations") || output.contains("Generating") || output.contains("Exception")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -54,7 +55,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         out.push_str(&gen_line);
     }
     for e in &errors {
-        out.push_str(&format!("\n{}", e));
+        out.push_str(&format!("\n{e}"));
     }
 
     let result = out.trim().to_string();

@@ -1,9 +1,10 @@
 use regex::Regex;
 
 fn looks_like_npm_list_output(output: &str) -> bool {
-    output.contains("@") && output.lines().any(|line| line.contains("├─") || line.contains("└─"))
+    output.contains('@') && output.lines().any(|line| line.contains("├─") || line.contains("└─"))
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -27,7 +28,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     for line in &lines {
         // Count all packages (any line with name@version pattern)
-        if line.contains("@") && re_list_dep.is_match(line.trim()) {
+        if line.contains('@') && re_list_dep.is_match(line.trim()) {
             total_count += 1;
         }
 
@@ -43,7 +44,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             let trimmed = line.trim();
             if let Some(caps) = re_top_level_dep.captures(line) {
                 top_level.push(caps[1].to_string());
-            } else if trimmed.contains("@") && !trimmed.starts_with(' ') && !trimmed.contains("──") {
+            } else if trimmed.contains('@') && !trimmed.starts_with(' ') && !trimmed.contains("──") {
                 if let Some(idx) = trimmed.find(' ') {
                     if idx == trimmed.len() - 1 {
                         top_level.push(trimmed.to_string());

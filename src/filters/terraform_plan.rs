@@ -21,6 +21,7 @@ fn map_tf_action(desc: &str) -> String {
     }
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -77,7 +78,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
                 changed_attrs.clear();
             }
             let action = map_tf_action(&caps[2]);
-            current_res = format!("~ {} ({})", caps[1].to_string(), action);
+            current_res = format!("~ {} ({})", &caps[1], action);
             in_resource = true;
             continue;
         }
@@ -93,7 +94,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
                 resources.push(entry);
                 changed_attrs.clear();
             }
-            current_res = format!("~ {} (replace)", caps[1].to_string());
+            current_res = format!("~ {} (replace)", &caps[1]);
             in_resource = true;
             continue;
         }
@@ -115,7 +116,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     // Flush last resource
     if !current_res.is_empty() {
         let entry = if changed_attrs.is_empty() {
-            current_res.clone()
+            current_res
         } else {
             format!("{}\n{}", current_res, changed_attrs.join("\n"))
         };

@@ -7,6 +7,7 @@ fn is_gcloud_error(output: &str) -> bool {
         output.contains("could not be found")
 }
 
+#[must_use] 
 pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -26,6 +27,7 @@ pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
     Some(filter_gcloud_table(trimmed))
 }
 
+#[must_use] 
 pub fn compress_instances_list(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -72,7 +74,7 @@ pub fn compress_instances_list(output: &str, _is_stderr: bool) -> Option<String>
         let name = field_at(&fields, name_idx);
         let zone = field_at(&fields, zone_idx);
         let status = field_at(&fields, status_idx);
-        out.push(format!("{}  {}  {}", name, zone, status));
+        out.push(format!("{name}  {zone}  {status}"));
     }
 
     Some(format!("Instances ({}):\n{}", data_lines.len(), out.join("\n")))
@@ -120,7 +122,6 @@ fn filter_gcloud_table(raw: &str) -> String {
     let header = non_empty[0];
     let data_lines = &non_empty[1..];
 
-    let start_idx = 0;
     let extra_header = if !data_lines.is_empty() && is_separator_line(data_lines[0]) {
         format!("\n{}", data_lines[0])
     } else {
@@ -132,17 +133,17 @@ fn filter_gcloud_table(raw: &str) -> String {
         data_lines
     };
 
-    const max_rows: usize = 10;
-    if data_lines.len() <= max_rows {
+    const MAX_ROWS: usize = 10;
+    if data_lines.len() <= MAX_ROWS {
         return non_empty.join("\n");
     }
 
     let mut out = Vec::new();
-    out.push(format!("{}{}", header, extra_header));
-    for i in start_idx..max_rows.min(data_lines.len()) {
-        out.push(data_lines[i].to_string());
+    out.push(format!("{header}{extra_header}"));
+    for data_line in data_lines.iter().take(MAX_ROWS.min(data_lines.len())) {
+        out.push(data_line.to_string());
     }
-    out.push(format!("... ({} more rows, {} total)", data_lines.len() - max_rows, data_lines.len()));
+    out.push(format!("... ({} more rows, {} total)", data_lines.len() - MAX_ROWS, data_lines.len()));
 
     out.join("\n")
 }

@@ -35,7 +35,8 @@ Changes not staged for commit:
     assert!(result.is_some());
     
     let compressed = result.expect("operation should succeed");
-    assert!(compressed.compressed.contains("lines hidden"));
+    assert!(compressed.compressed.contains("unstaged(21):"));
+    assert_eq!(compressed.filter_used, "git_status");
     assert_eq!(compressed.filter_used, "git_status");
 }
 
@@ -117,8 +118,10 @@ Set-Cookie: session_id=session-xyz789
 fn test_compression_disabled() {
     let output = "Some output";
     
-    let mut config = Config::default();
-    config.mode = CompressionMode::Off;
+    let config = Config {
+        mode: CompressionMode::Off,
+        ..Config::default()
+    };
     let compressor = Compressor::new(config);
     
     let result = compressor.compress("test", output, false);

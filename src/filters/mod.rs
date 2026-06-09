@@ -62,13 +62,15 @@ pub mod helm;
 pub mod argocd;
 pub mod flux;
 pub mod azure;
+pub mod vitest;
 
 use crate::config::CommandCompressionConfig;
 
+#[must_use] 
 pub fn compress(
     command: &str,
     output: &str,
-    _is_stderr: bool,
+    is_stderr: bool,
     config: &CommandCompressionConfig,
 ) -> Option<(String, String)> {
     if output.is_empty() {
@@ -76,18 +78,28 @@ pub fn compress(
     }
 
     // Try command-specific filters first
-    if let Some(result) = apply_command_filter(command, output, _is_stderr, config) {
+    if let Some(result) = apply_command_filter(command, output, is_stderr, config) {
+        // Guard against empty strings from command-specific filters
+        if result.0.is_empty() {
+            return None;
+        }
         return Some(result);
     }
 
     // Fall back to auto-detection
-    auto_detect::compress(output, _is_stderr).map(|compressed| (compressed, "auto_detect".to_string()))
+    auto_detect::compress(output, is_stderr).map(|compressed| {
+        // Guard against empty strings from auto-detect
+        if compressed.is_empty() {
+            return None;
+        }
+        Some((compressed, "auto_detect".to_string()))
+    }).flatten()
 }
 
 fn apply_command_filter(
     command: &str,
     output: &str,
-    _is_stderr: bool,
+    is_stderr: bool,
     config: &CommandCompressionConfig,
 ) -> Option<(String, String)> {
     let command_lower = command.to_lowercase();
@@ -103,240 +115,241 @@ fn apply_command_filter(
     // Command-specific filters
     if command_lower.starts_with("git") {
         if command_lower.contains("status") {
-            return git_status::compress(output, _is_stderr).map(|c| (c, "git_status".to_string()));
+            return git_status::compress(output, is_stderr).map(|c| (c, "git_status".to_string()));
         }
         if command_lower.contains("log") {
-            return git_log::compress(output, _is_stderr).map(|c| (c, "git_log".to_string()));
+            return git_log::compress(output, is_stderr).map(|c| (c, "git_log".to_string()));
         }
         if command_lower.contains("diff") {
-            return git_diff::compress(output, _is_stderr).map(|c| (c, "git_diff".to_string()));
+            return git_diff::compress(output, is_stderr).map(|c| (c, "git_diff".to_string()));
         }
         if command_lower.contains("branch") {
-            return git_branch::compress(output, _is_stderr).map(|c| (c, "git_branch".to_string()));
+            return git_branch::compress(output, is_stderr).map(|c| (c, "git_branch".to_string()));
         }
         if command_lower.contains("clone") {
-            return git_clone::compress(output, _is_stderr).map(|c| (c, "git_clone".to_string()));
+            return git_clone::compress(output, is_stderr).map(|c| (c, "git_clone".to_string()));
         }
         if command_lower.contains("fetch") {
-            return git_fetch::compress(output, _is_stderr).map(|c| (c, "git_fetch".to_string()));
+            return git_fetch::compress(output, is_stderr).map(|c| (c, "git_fetch".to_string()));
         }
         if command_lower.contains("pull") {
-            return git_pull::compress(output, _is_stderr).map(|c| (c, "git_pull".to_string()));
+            return git_pull::compress(output, is_stderr).map(|c| (c, "git_pull".to_string()));
         }
         if command_lower.contains("push") {
-            return git_push::compress(output, _is_stderr).map(|c| (c, "git_push".to_string()));
+            return git_push::compress(output, is_stderr).map(|c| (c, "git_push".to_string()));
         }
     }
 
     if command_lower.starts_with("docker") {
         if command_lower.contains("ps") {
-            return docker_ps::compress(output, _is_stderr).map(|c| (c, "docker_ps".to_string()));
+            return docker_ps::compress(output, is_stderr).map(|c| (c, "docker_ps".to_string()));
         }
         if command_lower.contains("images") {
-            return docker_images::compress(output, _is_stderr).map(|c| (c, "docker_images".to_string()));
+            return docker_images::compress(output, is_stderr).map(|c| (c, "docker_images".to_string()));
         }
         if command_lower.contains("build") {
-            return docker_build::compress(output, _is_stderr).map(|c| (c, "docker_build".to_string()));
+            return docker_build::compress(output, is_stderr).map(|c| (c, "docker_build".to_string()));
         }
         if command_lower.contains("logs") {
-            return docker_logs::compress(output, _is_stderr).map(|c| (c, "docker_logs".to_string()));
+            return docker_logs::compress(output, is_stderr).map(|c| (c, "docker_logs".to_string()));
         }
         if command_lower.contains("pull") {
-            return docker_pull::compress(output, _is_stderr).map(|c| (c, "docker_pull".to_string()));
+            return docker_pull::compress(output, is_stderr).map(|c| (c, "docker_pull".to_string()));
         }
         if command_lower.contains("rmi") {
-            return docker_rmi::compress(output, _is_stderr).map(|c| (c, "docker_rmi".to_string()));
+            return docker_rmi::compress(output, is_stderr).map(|c| (c, "docker_rmi".to_string()));
         }
         if command_lower.contains("diff") {
-            return docker_diff::compress(output, _is_stderr).map(|c| (c, "docker_diff".to_string()));
+            return docker_diff::compress(output, is_stderr).map(|c| (c, "docker_diff".to_string()));
         }
         if command_lower.contains("history") {
-            return docker_history::compress(output, _is_stderr).map(|c| (c, "docker_history".to_string()));
+            return docker_history::compress(output, is_stderr).map(|c| (c, "docker_history".to_string()));
         }
         if command_lower.contains("inspect") {
-            return docker_inspect::compress(output, _is_stderr).map(|c| (c, "docker_inspect".to_string()));
+            return docker_inspect::compress(output, is_stderr).map(|c| (c, "docker_inspect".to_string()));
         }
         if command_lower.contains("network") {
-            return docker_network::compress(output, _is_stderr).map(|c| (c, "docker_network".to_string()));
+            return docker_network::compress(output, is_stderr).map(|c| (c, "docker_network".to_string()));
         }
         if command_lower.contains("stats") {
-            return docker_stats::compress(output, _is_stderr).map(|c| (c, "docker_stats".to_string()));
+            return docker_stats::compress(output, is_stderr).map(|c| (c, "docker_stats".to_string()));
         }
         if command_lower.contains("system") {
-            return docker_system::compress(output, _is_stderr).map(|c| (c, "docker_system".to_string()));
+            return docker_system::compress(output, is_stderr).map(|c| (c, "docker_system".to_string()));
         }
         if command_lower.contains("top") {
-            return docker_top::compress(output, _is_stderr).map(|c| (c, "docker_top".to_string()));
+            return docker_top::compress(output, is_stderr).map(|c| (c, "docker_top".to_string()));
         }
         if command_lower.contains("volume") {
-            return docker_volume::compress(output, _is_stderr).map(|c| (c, "docker_volume".to_string()));
+            return docker_volume::compress(output, is_stderr).map(|c| (c, "docker_volume".to_string()));
         }
     }
 
     if command_lower.starts_with("npm") {
         if command_lower.contains("install") {
-            return npm_install::compress(output, _is_stderr).map(|c| (c, "npm_install".to_string()));
+            return npm_install::compress(output, is_stderr).map(|c| (c, "npm_install".to_string()));
         }
         if command_lower.contains("list") {
-            return npm_list::compress(output, _is_stderr).map(|c| (c, "npm_list".to_string()));
+            return npm_list::compress(output, is_stderr).map(|c| (c, "npm_list".to_string()));
         }
         if command_lower.contains("test") {
-            return npm_test::compress(output, _is_stderr).map(|c| (c, "npm_test".to_string()));
+            return npm_test::compress(output, is_stderr).map(|c| (c, "npm_test".to_string()));
         }
     }
 
     if command_lower.starts_with("cargo") {
         if command_lower.contains("build") {
-            return cargo_build::compress(output, _is_stderr).map(|c| (c, "cargo_build".to_string()));
+            return cargo_build::compress(output, is_stderr).map(|c| (c, "cargo_build".to_string()));
         }
         if command_lower.contains("clippy") {
-            return cargo_clippy::compress(output, _is_stderr).map(|c| (c, "cargo_clippy".to_string()));
+            return cargo_clippy::compress(output, is_stderr).map(|c| (c, "cargo_clippy".to_string()));
         }
         if command_lower.contains("test") {
-            return cargo_test::compress(output, _is_stderr).map(|c| (c, "cargo_test".to_string()));
+            return cargo_test::compress(output, is_stderr).map(|c| (c, "cargo_test".to_string()));
         }
     }
 
     if command_lower.starts_with("pytest") {
-        return pytest::compress(output, _is_stderr).map(|c| (c, "pytest".to_string()));
+        return pytest::compress(output, is_stderr).map(|c| (c, "pytest".to_string()));
     }
 
     if command_lower.starts_with("kubectl") {
         if command_lower.contains("apply") {
-            return kubectl_apply::compress(output, _is_stderr).map(|c| (c, "kubectl_apply".to_string()));
+            return kubectl_apply::compress(output, is_stderr).map(|c| (c, "kubectl_apply".to_string()));
         }
         if command_lower.contains("describe") {
-            return kubectl_describe::compress(output, _is_stderr).map(|c| (c, "kubectl_describe".to_string()));
+            return kubectl_describe::compress(output, is_stderr).map(|c| (c, "kubectl_describe".to_string()));
         }
         if command_lower.contains("get") {
-            return kubectl_get::compress(output, _is_stderr).map(|c| (c, "kubectl_get".to_string()));
+            return kubectl_get::compress(output, is_stderr).map(|c| (c, "kubectl_get".to_string()));
         }
-        return kubectl::compress(output, _is_stderr).map(|c| (c, "kubectl".to_string()));
+        return kubectl::compress(output, is_stderr).map(|c| (c, "kubectl".to_string()));
     }
 
     if command_lower.starts_with("terraform") {
         if command_lower.contains("apply") {
-            return terraform_apply::compress(output, _is_stderr).map(|c| (c, "terraform_apply".to_string()));
+            return terraform_apply::compress(output, is_stderr).map(|c| (c, "terraform_apply".to_string()));
         }
         if command_lower.contains("init") {
-            return terraform_init::compress(output, _is_stderr).map(|c| (c, "terraform_init".to_string()));
+            return terraform_init::compress(output, is_stderr).map(|c| (c, "terraform_init".to_string()));
         }
         if command_lower.contains("plan") {
-            return terraform_plan::compress(output, _is_stderr).map(|c| (c, "terraform_plan".to_string()));
+            return terraform_plan::compress(output, is_stderr).map(|c| (c, "terraform_plan".to_string()));
         }
-        return terraform::compress(output, _is_stderr).map(|c| (c, "terraform".to_string()));
+        return terraform::compress(output, is_stderr).map(|c| (c, "terraform".to_string()));
     }
 
     if command_lower.starts_with("rspec") {
-        return rspec::compress(output, _is_stderr).map(|c| (c, "rspec".to_string()));
+        return rspec::compress(output, is_stderr).map(|c| (c, "rspec".to_string()));
     }
     if command_lower.starts_with("rubocop") {
-        return rubocop::compress(output, _is_stderr).map(|c| (c, "rubocop".to_string()));
+        return rubocop::compress(output, is_stderr).map(|c| (c, "rubocop".to_string()));
     }
     if command_lower.starts_with("ruff") {
-        return ruff::compress(output, _is_stderr).map(|c| (c, "ruff".to_string()));
+        return ruff::compress(output, is_stderr).map(|c| (c, "ruff".to_string()));
     }
     if command_lower.starts_with("mypy") {
-        return mypy::compress(output, _is_stderr).map(|c| (c, "mypy".to_string()));
+        return mypy::compress(output, is_stderr).map(|c| (c, "mypy".to_string()));
     }
     if command_lower.starts_with("eslint") {
-        return eslint::compress(output, _is_stderr).map(|c| (c, "eslint".to_string()));
+        return eslint::compress(output, is_stderr).map(|c| (c, "eslint".to_string()));
     }
     if command_lower.starts_with("tsc") {
-        return tsc::compress(output, _is_stderr).map(|c| (c, "tsc".to_string()));
+        return tsc::compress(output, is_stderr).map(|c| (c, "tsc".to_string()));
     }
     if command_lower.starts_with("golangci-lint") {
-        return golangci_lint::compress(output, _is_stderr).map(|c| (c, "golangci_lint".to_string()));
+        return golangci_lint::compress(output, is_stderr).map(|c| (c, "golangci_lint".to_string()));
     }
     if command_lower.starts_with("pip") {
         if command_lower.contains("install") {
-            return pip::compress_install(output, _is_stderr).map(|c| (c, "pip_install".to_string()));
+            return pip::compress_install(output, is_stderr).map(|c| (c, "pip_install".to_string()));
         }
         if command_lower.contains("list") {
-            return pip::compress_list(output, _is_stderr).map(|c| (c, "pip_list".to_string()));
+            return pip::compress_list(output, is_stderr).map(|c| (c, "pip_list".to_string()));
         }
     }
     if command_lower.starts_with("yarn") {
-        return yarn::compress(output, _is_stderr).map(|c| (c, "yarn".to_string()));
+        return yarn::compress(output, is_stderr).map(|c| (c, "yarn".to_string()));
     }
     if command_lower.starts_with("pnpm") {
-        return pnpm::compress(output, _is_stderr).map(|c| (c, "pnpm".to_string()));
+        return pnpm::compress(output, is_stderr).map(|c| (c, "pnpm".to_string()));
     }
     if command_lower.starts_with("bun") {
-        return bun::compress(output, _is_stderr).map(|c| (c, "bun".to_string()));
+        return bun::compress(output, is_stderr).map(|c| (c, "bun".to_string()));
+    }
+    if command_lower.contains("vitest") {
+        return vitest::compress(output, is_stderr).map(|c| (c, "vitest".to_string()));
     }
     if command_lower.starts_with("poetry") {
         if command_lower.contains("install") || command_lower.contains("add") || command_lower.contains("update") {
-            return poetry::compress_install(output, _is_stderr).map(|c| (c, "poetry_install".to_string()));
+            return poetry::compress_install(output, is_stderr).map(|c| (c, "poetry_install".to_string()));
         }
         if command_lower.contains("show") {
-            return poetry::compress_show(output, _is_stderr).map(|c| (c, "poetry_show".to_string()));
+            return poetry::compress_show(output, is_stderr).map(|c| (c, "poetry_show".to_string()));
         }
     }
     if command_lower.starts_with("composer") {
-        return composer::compress(output, _is_stderr).map(|c| (c, "composer".to_string()));
+        return composer::compress(output, is_stderr).map(|c| (c, "composer".to_string()));
     }
     if command_lower.starts_with("brew") {
-        return brew::compress(output, _is_stderr).map(|c| (c, "brew".to_string()));
+        return brew::compress(output, is_stderr).map(|c| (c, "brew".to_string()));
     }
     if command_lower.starts_with("apt") {
-        return apt::compress(output, _is_stderr).map(|c| (c, "apt".to_string()));
+        return apt::compress(output, is_stderr).map(|c| (c, "apt".to_string()));
     }
     if command_lower.starts_with("aws") {
         if command_lower.contains("s3") && command_lower.contains("ls") {
-            return aws::compress_s3_ls(output, _is_stderr).map(|c| (c, "aws_s3_ls".to_string()));
+            return aws::compress_s3_ls(output, is_stderr).map(|c| (c, "aws_s3_ls".to_string()));
         }
         if command_lower.contains("ec2") && command_lower.contains("describe-instances") {
-            return aws::compress_ec2_describe(output, _is_stderr).map(|c| (c, "aws_ec2_describe".to_string()));
+            return aws::compress_ec2_describe(output, is_stderr).map(|c| (c, "aws_ec2_describe".to_string()));
         }
         if command_lower.contains("logs") {
-            return aws::compress_logs(output, _is_stderr).map(|c| (c, "aws_logs".to_string()));
+            return aws::compress_logs(output, is_stderr).map(|c| (c, "aws_logs".to_string()));
         }
-        return aws::compress_generic(output, _is_stderr).map(|c| (c, "aws".to_string()));
+        return aws::compress_generic(output, is_stderr).map(|c| (c, "aws".to_string()));
     }
     if command_lower.starts_with("gcloud") {
         if command_lower.contains("compute") && command_lower.contains("instances") && command_lower.contains("list") {
-            return gcloud::compress_instances_list(output, _is_stderr).map(|c| (c, "gcloud_instances_list".to_string()));
+            return gcloud::compress_instances_list(output, is_stderr).map(|c| (c, "gcloud_instances_list".to_string()));
         }
-        return gcloud::compress_generic(output, _is_stderr).map(|c| (c, "gcloud".to_string()));
+        return gcloud::compress_generic(output, is_stderr).map(|c| (c, "gcloud".to_string()));
     }
     if command_lower.starts_with("helm") {
         if command_lower.contains("install") || command_lower.contains("upgrade") {
-            return helm::compress_install(output, _is_stderr).map(|c| (c, "helm_install".to_string()));
+            return helm::compress_install(output, is_stderr).map(|c| (c, "helm_install".to_string()));
         }
         if command_lower.contains("list") {
-            return helm::compress_list(output, _is_stderr).map(|c| (c, "helm_list".to_string()));
+            return helm::compress_list(output, is_stderr).map(|c| (c, "helm_list".to_string()));
         }
     }
-    if command_lower.starts_with("argocd") {
-        if command_lower.contains("app") {
-            if command_lower.contains("list") {
-                return argocd::compress_app_list(output, _is_stderr).map(|c| (c, "argocd_app_list".to_string()));
-            }
-            if command_lower.contains("sync") {
-                return argocd::compress_app_sync(output, _is_stderr).map(|c| (c, "argocd_app_sync".to_string()));
-            }
-            if command_lower.contains("get") {
-                return argocd::compress_app_get(output, _is_stderr).map(|c| (c, "argocd_app_get".to_string()));
-            }
+    if command_lower.starts_with("argocd") && command_lower.contains("app") {
+        if command_lower.contains("list") {
+            return argocd::compress_app_list(output, is_stderr).map(|c| (c, "argocd_app_list".to_string()));
+        }
+        if command_lower.contains("sync") {
+            return argocd::compress_app_sync(output, is_stderr).map(|c| (c, "argocd_app_sync".to_string()));
+        }
+        if command_lower.contains("get") {
+            return argocd::compress_app_get(output, is_stderr).map(|c| (c, "argocd_app_get".to_string()));
         }
     }
     if command_lower.starts_with("flux") {
         if command_lower.contains("get") {
-            return flux::compress_get(output, _is_stderr).map(|c| (c, "flux_get".to_string()));
+            return flux::compress_get(output, is_stderr).map(|c| (c, "flux_get".to_string()));
         }
         if command_lower.contains("reconcile") {
-            return flux::compress_reconcile(output, _is_stderr).map(|c| (c, "flux_reconcile".to_string()));
+            return flux::compress_reconcile(output, is_stderr).map(|c| (c, "flux_reconcile".to_string()));
         }
     }
     if command_lower.starts_with("az") {
         if command_lower.contains("vm") && command_lower.contains("list") {
-            return azure::compress_vm_list(output, _is_stderr).map(|c| (c, "azure_vm_list".to_string()));
+            return azure::compress_vm_list(output, is_stderr).map(|c| (c, "azure_vm_list".to_string()));
         }
         if command_lower.contains("resource") && command_lower.contains("list") {
-            return azure::compress_resource_list(output, _is_stderr).map(|c| (c, "azure_resource_list".to_string()));
+            return azure::compress_resource_list(output, is_stderr).map(|c| (c, "azure_resource_list".to_string()));
         }
-        return azure::compress_generic(output, _is_stderr).map(|c| (c, "azure".to_string()));
+        return azure::compress_generic(output, is_stderr).map(|c| (c, "azure".to_string()));
     }
 
     None

@@ -10,6 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -66,7 +67,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         let image = extract_column(line, image_idx, image_bound);
         let status = extract_column(line, status_idx, status_bound);
 
-        out.push(format!("{} ({}) {}", name, image, status));
+        out.push(format!("{name} ({image}) {status}"));
     }
 
     if out.is_empty() {

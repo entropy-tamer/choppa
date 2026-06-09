@@ -4,6 +4,7 @@ fn looks_like_pnpm_install_output(output: &str) -> bool {
     output.contains("Packages:") || output.contains("Progress:") || output.contains("WARN") || output.contains("ERROR")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -14,7 +15,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     let re_pnpm_packages = Regex::new(r"(?i)^Packages:\s*\+(\d+)").ok()?;
-    let re_pnpm_done = Regex::new(r"(?i)^Progress:.*done").ok()?;
     let re_pnpm_warn = Regex::new(r"(?i)^WARN|warn").ok()?;
     let re_pnpm_err = Regex::new(r"(?i)^ERR|ERROR").ok()?;
 
@@ -46,14 +46,14 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     let mut out = String::new();
     if !package_count.is_empty() {
-        out.push_str(&format!("added {} packages", package_count));
+        out.push_str(&format!("added {package_count} packages"));
     }
 
     for e in &errors {
-        out.push_str(&format!("\n{}", e));
+        out.push_str(&format!("\n{e}"));
     }
     if warnings > 0 {
-        out.push_str(&format!("\n{} warnings", warnings));
+        out.push_str(&format!("\n{warnings} warnings"));
     }
 
     let result = out.trim().to_string();

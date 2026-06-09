@@ -10,6 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
+#[must_use] 
 pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -60,10 +61,10 @@ pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
 
     let mut details = Vec::new();
     if !revision.is_empty() {
-        details.push(format!("revision {}", revision));
+        details.push(format!("revision {revision}"));
     }
     if !namespace.is_empty() {
-        details.push(format!("namespace {}", namespace));
+        details.push(format!("namespace {namespace}"));
     }
 
     let mut result = parts.join(" ");
@@ -78,6 +79,7 @@ fn looks_like_helm_list_output(output: &str) -> bool {
     output.contains("NAME") && output.contains("NAMESPACE") && output.contains("STATUS")
 }
 
+#[must_use] 
 pub fn compress_list(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -137,13 +139,13 @@ pub fn compress_list(output: &str, _is_stderr: bool) -> Option<String> {
 
         let mut entry = name.clone();
         if !ns.is_empty() {
-            entry.push_str(&format!(" ({})", ns));
+            entry.push_str(&format!(" ({ns})"));
         }
         if !status.is_empty() {
-            entry.push_str(&format!(" {}", status));
+            entry.push_str(&format!(" {status}"));
         }
         if !chart.is_empty() {
-            entry.push_str(&format!(" {}", chart));
+            entry.push_str(&format!(" {chart}"));
         }
         out.push(entry);
     }
@@ -152,6 +154,6 @@ pub fn compress_list(output: &str, _is_stderr: bool) -> Option<String> {
         return Some("no releases".to_string());
     }
 
-    out.push(format!("{} releases", count));
+    out.push(format!("{count} releases"));
     Some(out.join("\n"))
 }

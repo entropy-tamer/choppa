@@ -24,13 +24,8 @@ fn main() {
     }
     
     // Parse arguments
-    let mut show_stats = false;
-    let mut command_idx = 1;
-    
-    if args.len() > 1 && args[1] == "--stats" {
-        show_stats = true;
-        command_idx = 2;
-    }
+    let show_stats = args.len() > 1 && args[1] == "--stats";
+    let command_idx = if show_stats { 2 } else { 1 };
     
     if args.len() <= command_idx {
         eprintln!("Error: command required");
@@ -48,23 +43,20 @@ fn main() {
     let compressor = choppa::Compressor::new(config);
     
     // Compress
-    match compressor.compress(command, &input, false) {
-        Some(result) => {
-            println!("{}", result.compressed);
-            if show_stats {
-                eprintln!("[choppa] Compressed: {} -> {} bytes (ratio: {:.2}, filter: {})",
-                    result.original_size,
-                    result.compressed_size,
-                    result.compression_ratio,
-                    result.filter_used);
-            }
+    if let Some(result) = compressor.compress(command, &input, false) {
+        println!("{}", result.compressed);
+        if show_stats {
+            eprintln!("[choppa] Compressed: {} -> {} bytes (ratio: {:.2}, filter: {})",
+                result.original_size,
+                result.compressed_size,
+                result.compression_ratio,
+                result.filter_used);
         }
-        None => {
-            // No compression applied, output original
-            print!("{}", input);
-            if show_stats {
-                eprintln!("[choppa] No compression applied");
-            }
+    } else {
+        // No compression applied, output original
+        print!("{input}");
+        if show_stats {
+            eprintln!("[choppa] No compression applied");
         }
     }
 }

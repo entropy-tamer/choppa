@@ -1,11 +1,11 @@
 use regex::Regex;
+use std::sync::LazyLock;
 use crate::filters::json_compress;
 
-lazy_static::lazy_static! {
-    static ref LOG_PATTERN: Regex = Regex::new(r"^(\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}|\d{2}:\d{2}:\d{2}|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})").expect("operation should succeed");
-    static ref LOG_LEVEL_PATTERN: Regex = Regex::new(r"(?i)\b(DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL|TRACE|CRITICAL)\b").expect("operation should succeed");
-}
+static LOG_PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}|\d{2}:\d{2}:\d{2}|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})").expect("operation should succeed"));
+static LOG_LEVEL_PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL|TRACE|CRITICAL)\b").expect("operation should succeed"));
 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -74,7 +74,7 @@ fn compress_log(lines: &[&str]) -> String {
     let last = lines.iter().skip(lines.len() - 5).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - 10;
 
-    format!("{}\n... {} log lines hidden ...\n{}", first, hidden, last)
+    format!("{first}\n... {hidden} log lines hidden ...\n{last}")
 }
 
 fn compress_plain_text(lines: &[&str]) -> String {
@@ -87,5 +87,5 @@ fn compress_plain_text(lines: &[&str]) -> String {
     let last = lines.iter().skip(lines.len() - 10).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - 20;
 
-    format!("{}\n... {} lines hidden ...\n{}", first, hidden, last)
+    format!("{first}\n... {hidden} lines hidden ...\n{last}")
 }

@@ -36,7 +36,7 @@ fn filter_git_stat(output: &str) -> Option<String> {
         return None;
     }
     
-    files.sort_by(|a, b| b.changes.cmp(&a.changes));
+    files.sort_by_key(|b| std::cmp::Reverse(b.changes));
     
     const TOP_N: usize = 5;
     let limit = TOP_N.min(files.len());
@@ -48,6 +48,7 @@ fn filter_git_stat(output: &str) -> Option<String> {
     Some(format!("{}\ntop: {}", summary_line, top_parts.join(", ")))
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

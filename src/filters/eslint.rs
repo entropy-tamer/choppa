@@ -5,6 +5,7 @@ fn looks_like_eslint_output(output: &str) -> bool {
     output.contains("error") || output.contains("warning") || output.contains("problems")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -51,7 +52,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Check for fixable message
-        if let Some(caps) = re_eslint_fixable.captures(trimmed) {
+        if re_eslint_fixable.is_match(trimmed) {
             fixable_msg = trimmed.to_string();
             continue;
         }
@@ -97,7 +98,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     for p in &problems {
         let loc = format!("{}:{}", p.file, p.line);
-        rule_map.entry(p.rule.clone()).or_insert_with(Vec::new).push(loc);
+        rule_map.entry(p.rule.clone()).or_default().push(loc);
         if !rule_level.contains_key(&p.rule) {
             rule_level.insert(p.rule.clone(), p.level.clone());
             rule_msg.insert(p.rule.clone(), p.message.clone());

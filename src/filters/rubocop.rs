@@ -5,6 +5,7 @@ fn looks_like_rubocop_output(output: &str) -> bool {
     output.contains("offense") || output.contains("inspected") || output.contains(": C:")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -26,7 +27,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         file: String,
         line: String,
         cop: String,
-        msg: String,
     }
 
     let mut offenses = Vec::new();
@@ -53,7 +53,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
                 file: caps[1].to_string(),
                 line: caps[2].to_string(),
                 cop: caps[3].to_string(),
-                msg: caps[4].to_string(),
             });
         }
     }
@@ -69,7 +68,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let mut cop_map: HashMap<String, Vec<String>> = HashMap::new();
     for o in &offenses {
         let loc = format!("{}:{}", o.file, o.line);
-        cop_map.entry(o.cop.clone()).or_insert_with(Vec::new).push(loc);
+        cop_map.entry(o.cop.clone()).or_default().push(loc);
     }
 
     let mut cops: Vec<String> = cop_map.keys().cloned().collect();
@@ -82,15 +81,15 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     out.push(String::new());
-    if !summary_line.is_empty() {
-        let line = if !auto_line.is_empty() {
-            format!("{} ({})", summary_line, auto_line)
+    if summary_line.is_empty() {
+        out.push(format!("{} offenses", offenses.len()));
+    } else {
+        let line = if auto_line.is_empty() {
+            summary_line
         } else {
-            summary_line.clone()
+            format!("{summary_line} ({auto_line})")
         };
         out.push(line);
-    } else {
-        out.push(format!("{} offenses", offenses.len()));
     }
 
     Some(out.join("\n"))

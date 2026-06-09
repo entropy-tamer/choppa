@@ -4,6 +4,7 @@ fn looks_like_cargo_test_output(output: &str) -> bool {
     output.contains("test result:") || output.contains("running") || output.contains("test ")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -113,7 +114,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     // All passed
     if total_failed == 0 && total_all > 0 {
-        return Some(format!("all {} tests passed", total_all));
+        return Some(format!("all {total_all} tests passed"));
     }
 
     // Build failure output
@@ -129,13 +130,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     let mut parts = Vec::new();
     if total_passed > 0 {
-        parts.push(format!("{} passed", total_passed));
+        parts.push(format!("{total_passed} passed"));
     }
     if total_failed > 0 {
-        parts.push(format!("{} failed", total_failed));
+        parts.push(format!("{total_failed} failed"));
     }
     if total_ignored > 0 {
-        parts.push(format!("{} ignored", total_ignored));
+        parts.push(format!("{total_ignored} ignored"));
     }
     out.push_str(&parts.join(", "));
 

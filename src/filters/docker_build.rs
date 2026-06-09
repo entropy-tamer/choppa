@@ -4,6 +4,7 @@ fn looks_like_docker_build_output(output: &str) -> bool {
     output.contains("Step") || output.contains("Successfully built") || output.contains("writing image")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -92,7 +93,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let mut out = Vec::new();
 
     if total_steps > 0 {
-        out.push(format!("{}/{} steps completed", completed_step, total_steps));
+        out.push(format!("{completed_step}/{total_steps} steps completed"));
     }
 
     if !warnings.is_empty() {
@@ -101,9 +102,9 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     if !image_tag.is_empty() {
-        out.push(format!("image: {}", image_tag));
+        out.push(format!("image: {image_tag}"));
     } else if !image_id.is_empty() {
-        out.push(format!("image: {}", image_id));
+        out.push(format!("image: {image_id}"));
     }
 
     if out.is_empty() {

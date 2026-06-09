@@ -4,6 +4,7 @@ fn looks_like_yarn_install_output(output: &str) -> bool {
     output.contains("Done in") || output.contains("warning") || output.contains("error")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -49,10 +50,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     for e in &errors {
-        out.push_str(&format!("\n{}", e));
+        out.push_str(&format!("\n{e}"));
     }
     if warnings > 0 {
-        out.push_str(&format!("\n{} warnings", warnings));
+        out.push_str(&format!("\n{warnings} warnings"));
     }
 
     let result = out.trim().to_string();

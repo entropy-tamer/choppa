@@ -4,6 +4,7 @@ fn looks_like_npm_test_output(output: &str) -> bool {
     output.contains("Test Suites") || output.contains("Tests") || output.contains("passing") || output.contains("failing")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -13,11 +14,9 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    let re_summary_line = Regex::new(r"(?i)(Tests?|Test Suites?):\s+.*(\d+)\s+(passed|failed|skipped)").ok()?;
     let re_tests_failed = Regex::new(r"(?i)(\d+) failed").ok()?;
     let re_tests_passed = Regex::new(r"(?i)(\d+) passed").ok()?;
     let re_tests_skipped = Regex::new(r"(?i)(\d+) skipped").ok()?;
-    let re_tests_total = Regex::new(r"(?i)(\d+) total").ok()?;
     let re_fail_block = Regex::new(r"(?i)^\s*(FAIL|FAILED|x)\s+").ok()?;
     let re_fail_suite = Regex::new(r"(?i)^FAIL\s+(.+)").ok()?;
     let re_summary_section = Regex::new(r"(?i)^(Tests?|Test Suites?|Snapshots?|Time):").ok()?;
@@ -111,7 +110,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     // All passed - ultra compact
     let total = total_passed + total_failed + total_skipped;
     if total_failed == 0 && total > 0 {
-        return Some(format!("all {} tests passed", total));
+        return Some(format!("all {total} tests passed"));
     }
 
     // Build output with failures + summary
@@ -127,13 +126,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     // Summary line
     let mut parts = Vec::new();
     if total_passed > 0 {
-        parts.push(format!("{} passed", total_passed));
+        parts.push(format!("{total_passed} passed"));
     }
     if total_failed > 0 {
-        parts.push(format!("{} failed", total_failed));
+        parts.push(format!("{total_failed} failed"));
     }
     if total_skipped > 0 {
-        parts.push(format!("{} skipped", total_skipped));
+        parts.push(format!("{total_skipped} skipped"));
     }
     if !parts.is_empty() {
         out.push_str(&format!("\n{}", parts.join(", ")));

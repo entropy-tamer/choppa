@@ -5,6 +5,7 @@ fn looks_like_tsc_output(output: &str) -> bool {
     output.contains("error TS") || output.contains("Found") || output.contains("TS")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -83,7 +84,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     for e in &errors {
         let loc = format!("{}:{}", e.file, e.line);
-        code_map.entry(e.code.clone()).or_insert_with(Vec::new).push(loc);
+        code_map.entry(e.code.clone()).or_default().push(loc);
         if !code_msg.contains_key(&e.code) {
             code_msg.insert(e.code.clone(), e.msg.clone());
         }

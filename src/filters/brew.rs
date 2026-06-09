@@ -2,6 +2,7 @@ fn looks_like_brew_output(output: &str) -> bool {
     output.contains("==>") || output.contains("🍺") || output.contains("Warning:")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -63,7 +64,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         if t.starts_with("Downloading") ||
            t.starts_with("Already downloaded:") ||
            t.starts_with("==> Fetching") ||
-           t.starts_with("#") ||
+           t.starts_with('#') ||
            t.starts_with("###") ||
            t.contains("sha256") ||
            t.contains(".tar.gz") ||

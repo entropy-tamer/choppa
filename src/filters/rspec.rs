@@ -4,6 +4,7 @@ fn looks_like_rspec_output(output: &str) -> bool {
     output.contains("examples") || output.contains("Finished in") || output.contains("Failed examples")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -32,17 +33,15 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             continue;
         }
 
-        if in_failed_examples {
-            if let Some(caps) = re_rspec_failed_line.captures(trimmed) {
-                failed_examples.push(trimmed.to_string());
-            }
+        if in_failed_examples && re_rspec_failed_line.is_match(trimmed) {
+            failed_examples.push(trimmed.to_string());
         }
 
         if re_rspec_summary.is_match(trimmed) {
             summary_line = trimmed.to_string();
         }
         if let Some(caps) = re_rspec_finished.captures(trimmed) {
-            time_line = format!("{}s", caps[1].to_string());
+            time_line = format!("{}s", &caps[1]);
         }
     }
 
@@ -58,10 +57,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         out.push(String::new());
     }
 
-    let summary = if !time_line.is_empty() {
-        format!("{} ({})", summary_line, time_line)
+    let summary = if time_line.is_empty() {
+        summary_line
     } else {
-        summary_line.clone()
+        format!("{summary_line} ({time_line})")
     };
     out.push(summary);
 

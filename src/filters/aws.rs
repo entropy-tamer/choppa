@@ -13,16 +13,17 @@ fn is_aws_error(output: &str) -> bool {
 
 fn human_size(bytes: i64) -> String {
     if bytes >= 1 << 30 {
-        format!("{:.1} GB", bytes as f64 / (1 << 30) as f64)
+        format!("{:.1} GB", bytes as f64 / f64::from(1 << 30))
     } else if bytes >= 1 << 20 {
-        format!("{:.1} MB", bytes as f64 / (1 << 20) as f64)
+        format!("{:.1} MB", bytes as f64 / f64::from(1 << 20))
     } else if bytes >= 1 << 10 {
-        format!("{:.1} KB", bytes as f64 / (1 << 10) as f64)
+        format!("{:.1} KB", bytes as f64 / f64::from(1 << 10))
     } else {
-        format!("{} B", bytes)
+        format!("{bytes} B")
     }
 }
 
+#[must_use] 
 pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -38,6 +39,7 @@ pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
     }
 }
 
+#[must_use] 
 pub fn compress_s3_ls(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -73,7 +75,7 @@ pub fn compress_s3_ls(output: &str, _is_stderr: bool) -> Option<String> {
             } else {
                 "."
             };
-            let entry = prefixes.entry(prefix.to_string()).or_insert(PrefixStats::default());
+            let entry = prefixes.entry(prefix.to_string()).or_default();
             entry.count += 1;
             entry.total_size += size;
             if !prefix_order.contains(&prefix.to_string()) {
@@ -115,6 +117,7 @@ struct PrefixStats {
     total_size: i64,
 }
 
+#[must_use] 
 pub fn compress_ec2_describe(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -140,7 +143,7 @@ pub fn compress_ec2_describe(output: &str, _is_stderr: bool) -> Option<String> {
                                     .and_then(|v| v.as_str())
                                     .unwrap_or("");
                                 let name = extract_name_tag(i);
-                                lines.push(format!("{}  {}  {}  {}", id, state, itype, name));
+                                lines.push(format!("{id}  {state}  {itype}  {name}"));
                             }
                         }
                     }
@@ -177,6 +180,7 @@ fn extract_name_tag(instance: &serde_json::Map<String, serde_json::Value>) -> St
     "(no name)".to_string()
 }
 
+#[must_use] 
 pub fn compress_logs(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

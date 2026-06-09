@@ -4,6 +4,7 @@ fn looks_like_poetry_install_output(output: &str) -> bool {
     output.contains("Package operations") || output.contains("Installing") || output.contains("Updating")
 }
 
+#[must_use] 
 pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -33,7 +34,7 @@ pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         if let Some(caps) = re_poetry_ops.captures(t) {
-            ops_line = format!("Package operations: {}", caps[1].to_string());
+            ops_line = format!("Package operations: {}", &caps[1]);
             continue;
         }
         if re_poetry_update.is_match(t) {
@@ -75,10 +76,10 @@ pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
         out.push_str(u);
     }
 
-    const max_installs: usize = 2;
+    const MAX_INSTALLS: usize = 2;
     if !installs.is_empty() {
-        let shown = if installs.len() > max_installs {
-            &installs[..max_installs]
+        let shown = if installs.len() > MAX_INSTALLS {
+            &installs[..MAX_INSTALLS]
         } else {
             &installs
         };
@@ -88,8 +89,8 @@ pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
             }
             out.push_str(s);
         }
-        if installs.len() > max_installs {
-            out.push_str(&format!("\n... and {} more installs", installs.len() - max_installs));
+        if installs.len() > MAX_INSTALLS {
+            out.push_str(&format!("\n... and {} more installs", installs.len() - MAX_INSTALLS));
         }
     }
 
@@ -118,6 +119,7 @@ fn looks_like_poetry_show_output(output: &str) -> bool {
     output.contains("name") || output.contains("version") || output.contains("description")
 }
 
+#[must_use] 
 pub fn compress_show(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -134,5 +136,5 @@ pub fn compress_show(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    Some(format!("{} packages installed", count))
+    Some(format!("{count} packages installed"))
 }

@@ -1,5 +1,6 @@
-use criterion::{black_box, criterion_group, criterion_main, Criterion};
+use criterion::{criterion_group, criterion_main, Criterion};
 use choppa::{Compressor, Config};
+use std::hint::black_box;
 
 fn bench_overhead_small(c: &mut Criterion) {
     let config = Config::default();
@@ -9,7 +10,7 @@ fn bench_overhead_small(c: &mut Criterion) {
     c.bench_function("overhead_small", |b| {
         b.iter(|| {
             compressor.compress(black_box("echo"), black_box(output), false)
-        })
+        });
     });
 }
 
@@ -21,7 +22,7 @@ fn bench_overhead_medium(c: &mut Criterion) {
     c.bench_function("overhead_medium", |b| {
         b.iter(|| {
             compressor.compress(black_box("echo"), black_box(&output), false)
-        })
+        });
     });
 }
 
@@ -33,7 +34,7 @@ fn bench_overhead_large(c: &mut Criterion) {
     c.bench_function("overhead_large", |b| {
         b.iter(|| {
             compressor.compress(black_box("echo"), black_box(&output), false)
-        })
+        });
     });
 }
 

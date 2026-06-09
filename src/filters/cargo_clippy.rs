@@ -5,6 +5,7 @@ fn looks_like_cargo_clippy_output(output: &str) -> bool {
     output.contains("warning:") || output.contains("error:") || output.contains("clippy::")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -81,15 +82,15 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         // Error line
         if let Some(caps) = re_clippy_error.captures(trimmed) {
             flush_current(&mut diags, &mut current);
-            let code = if !caps[1].is_empty() {
-                caps[1].trim_matches(|c| c == '[' || c == ']').to_string()
-            } else {
+            let code = if caps[1].is_empty() {
                 String::new()
-            };
-            let msg = if !code.is_empty() {
-                format!("{}: {}", code, caps[2].to_string())
             } else {
+                caps[1].trim_matches(|c| c == '[' || c == ']').to_string()
+            };
+            let msg = if code.is_empty() {
                 caps[2].to_string()
+            } else {
+                format!("{}: {}", code, &caps[2])
             };
             current = Some(ClippyDiag {
                 severity: "error".to_string(),
@@ -115,7 +116,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         // Location line
         if let Some(caps) = re_clippy_location.captures(trimmed) {
             if let Some(ref mut c) = current {
-                c.location = format!("{}:{}", caps[1].to_string(), caps[2].to_string());
+                c.location = format!("{}:{}", &caps[1], &caps[2]);
             }
             continue;
         }
@@ -159,9 +160,9 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             errors.push(d.clone());
             continue;
         }
-        let rule = if !d.lint.is_empty() { &d.lint } else { &d.message };
-        let loc = if !d.location.is_empty() { &d.location } else { "(unknown)" };
-        rule_map.entry(rule.clone()).or_insert_with(Vec::new).push(loc.to_string());
+        let rule = if d.lint.is_empty() { &d.message } else { &d.lint };
+        let loc = if d.location.is_empty() { "(unknown)" } else { &d.location };
+        rule_map.entry(rule.clone()).or_default().push(loc.to_string());
         if !rule_msg.contains_key(rule) {
             rule_msg.insert(rule.clone(), d.message.clone());
         }
@@ -175,10 +176,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         out.push("Errors:".to_string());
         for e in &errors {
             let line = format!("  error: {}", e.message);
-            let line = if !e.location.is_empty() {
-                format!("{} -> {}", line, e.location)
-            } else {
+            let line = if e.location.is_empty() {
                 line
+            } else {
+                format!("{} -> {}", line, e.location)
             };
             out.push(line);
         }
@@ -194,7 +195,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
         for rule in &rules {
             let locs = &rule_map[rule];
-            let msg = rule_msg.get(rule).map(|s| s.as_str()).unwrap_or("");
+            let msg = rule_msg.get(rule).map_or("", std::string::String::as_str);
             out.push(format!("  {} ({}): {}", rule, locs.len(), msg));
         }
         out.push(String::new());

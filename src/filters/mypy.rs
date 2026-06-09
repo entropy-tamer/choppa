@@ -5,6 +5,7 @@ fn looks_like_mypy_output(output: &str) -> bool {
     output.contains("error:") || output.contains("Success:") || output.contains("Found")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -44,10 +45,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             if level == "note" {
                 continue;
             }
-            let code = if !caps[5].is_empty() {
-                caps[5].to_string()
-            } else {
+            let code = if caps[5].is_empty() {
                 "other".to_string()
+            } else {
+                caps[5].to_string()
             };
             errors.push(MypyError {
                 file: caps[1].to_string(),
@@ -70,7 +71,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let mut code_msg: HashMap<String, String> = HashMap::new();
     for e in &errors {
         let loc = format!("{}:{}", e.file, e.line);
-        code_map.entry(e.code.clone()).or_insert_with(Vec::new).push(loc);
+        code_map.entry(e.code.clone()).or_default().push(loc);
         if !code_msg.contains_key(&e.code) {
             code_msg.insert(e.code.clone(), e.msg.clone());
         }
@@ -86,12 +87,12 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         out.push(format!("  {}", locs.join(", ")));
     }
 
-    if !summary_line.is_empty() {
-        out.push(String::new());
-        out.push(summary_line);
-    } else {
+    if summary_line.is_empty() {
         out.push(String::new());
         out.push(format!("{} errors", errors.len()));
+    } else {
+        out.push(String::new());
+        out.push(summary_line);
     }
 
     Some(out.join("\n"))

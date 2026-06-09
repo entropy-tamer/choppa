@@ -4,6 +4,7 @@ fn looks_like_cargo_build_output(output: &str) -> bool {
     output.contains("Compiling") || output.contains("error:") || output.contains("warning:")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -86,10 +87,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         // Error line
         if let Some(caps) = re_cargo_error.captures(trimmed) {
             flush_current(&mut diags, &mut current, &mut has_errors, &mut warn_count, &mut error_count);
-            let code = if !caps[1].is_empty() {
-                caps[1].trim_matches(|c| c == '[' || c == ']').to_string()
-            } else {
+            let code = if caps[1].is_empty() {
                 String::new()
+            } else {
+                caps[1].trim_matches(|c| c == '[' || c == ']').to_string()
             };
             current = Some(Diagnostic {
                 severity: "error".to_string(),
@@ -115,7 +116,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         // Location line
         if let Some(caps) = re_cargo_location.captures(trimmed) {
             if let Some(ref mut c) = current {
-                c.location = format!("{}:{}", caps[1].to_string(), caps[2].to_string());
+                c.location = format!("{}:{}", &caps[1], &caps[2]);
             }
             continue;
         }
@@ -149,7 +150,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if has_errors {
         out.push("build FAILED".to_string());
     } else {
-        out.push(format!("built ({} warnings)", warn_count));
+        out.push(format!("built ({warn_count} warnings)"));
     }
 
     // Show errors
@@ -157,23 +158,23 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let mut warnings = Vec::new();
     for d in &diags {
         if d.severity == "error" {
-            let line = if !d.code.is_empty() {
-                format!("error {}: {}", d.code, d.message)
-            } else {
+            let line = if d.code.is_empty() {
                 format!("error: {}", d.message)
-            };
-            let line = if !d.location.is_empty() {
-                format!("{} -> {}", line, d.location)
             } else {
+                format!("error {}: {}", d.code, d.message)
+            };
+            let line = if d.location.is_empty() {
                 line
+            } else {
+                format!("{} -> {}", line, d.location)
             };
             errors.push(line);
         } else {
             let line = format!("warning: {}", d.message);
-            let line = if !d.location.is_empty() {
-                format!("{} -> {}", line, d.location)
-            } else {
+            let line = if d.location.is_empty() {
                 line
+            } else {
+                format!("{} -> {}", line, d.location)
             };
             warnings.push(line);
         }
@@ -182,19 +183,19 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !errors.is_empty() {
         out.push(String::new());
         for e in &errors {
-            out.push(format!("  {}", e));
+            out.push(format!("  {e}"));
         }
     }
 
     if !warnings.is_empty() {
         out.push(String::new());
         for w in &warnings {
-            out.push(format!("  {}", w));
+            out.push(format!("  {w}"));
         }
     }
 
     out.push(String::new());
-    out.push(format!("{} error(s), {} warning(s)", error_count, warn_count));
+    out.push(format!("{error_count} error(s), {warn_count} warning(s)"));
 
     Some(out.join("\n"))
 }

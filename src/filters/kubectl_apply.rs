@@ -2,6 +2,7 @@ fn looks_like_kubectl_apply_output(output: &str) -> bool {
     output.contains("created") || output.contains("configured") || output.contains("unchanged") || output.contains("deleted")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -26,15 +27,15 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
         // Match lines like "resource/name created" or "resource/name configured"
         for action in &["created", "configured", "unchanged", "replaced", "deleted"] {
-            if trimmed.ends_with(&format!(" {}", action)) {
-                let resource = trimmed.trim_end_matches(&format!(" {}", action));
-                groups.entry(action.to_string()).or_insert_with(Vec::new).push(resource.to_string());
+            if trimmed.ends_with(&format!(" {action}")) {
+                let resource = trimmed.trim_end_matches(&format!(" {action}"));
+                groups.entry(action.to_string()).or_default().push(resource.to_string());
                 break;
             }
         }
     }
 
-    let total: usize = groups.values().map(|v| v.len()).sum();
+    let total: usize = groups.values().map(std::vec::Vec::len).sum();
     if total == 0 {
         return None;
     }

@@ -5,6 +5,7 @@ fn looks_like_docker_diff_output(output: &str) -> bool {
     })
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -62,25 +63,25 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if total <= 10 {
         // Show all paths when few changes
         for p in &added_paths {
-            out.push(format!("A {}", p));
+            out.push(format!("A {p}"));
         }
         for p in &changed_paths {
-            out.push(format!("C {}", p));
+            out.push(format!("C {p}"));
         }
         for p in &deleted_paths {
-            out.push(format!("D {}", p));
+            out.push(format!("D {p}"));
         }
     } else {
         // Summary only
         let mut parts = Vec::new();
         if added > 0 {
-            parts.push(format!("added({})", added));
+            parts.push(format!("added({added})"));
         }
         if changed > 0 {
-            parts.push(format!("changed({})", changed));
+            parts.push(format!("changed({changed})"));
         }
         if deleted > 0 {
-            parts.push(format!("deleted({})", deleted));
+            parts.push(format!("deleted({deleted})"));
         }
         out.push(parts.join(" "));
     }

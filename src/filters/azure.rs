@@ -6,6 +6,7 @@ fn is_az_error(output: &str) -> bool {
         output.contains("InvalidAuthenticationToken")
 }
 
+#[must_use] 
 pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -59,7 +60,7 @@ fn format_az_resources(items: &[serde_json::Value], label: &str) -> String {
             let name = obj.get("name").and_then(|v| v.as_str()).unwrap_or("");
             let rg = obj.get("resourceGroup").and_then(|v| v.as_str()).unwrap_or("");
             let state = extract_az_state(item);
-            lines.push(format!("{}  {}  {}", name, rg, state));
+            lines.push(format!("{name}  {rg}  {state}"));
         }
     }
 
@@ -71,6 +72,7 @@ fn format_az_resources(items: &[serde_json::Value], label: &str) -> String {
     format!("{}\n{}", header, lines.join("\n"))
 }
 
+#[must_use] 
 pub fn compress_vm_list(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -108,6 +110,7 @@ pub fn compress_vm_list(output: &str, _is_stderr: bool) -> Option<String> {
     }
 }
 
+#[must_use] 
 pub fn compress_resource_list(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

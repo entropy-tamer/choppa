@@ -7,7 +7,7 @@ pub struct CompressionResult {
     pub compressed: String,
     pub original_size: usize,
     pub compressed_size: usize,
-    pub compression_ratio: f32,
+    pub compression_ratio: f64,
     pub duration_ms: u64,
     pub filter_used: String,
 }
@@ -18,10 +18,12 @@ pub struct Compressor {
 }
 
 impl Compressor {
-    pub fn new(config: Config) -> Self {
+    #[must_use]
+    pub const fn new(config: Config) -> Self {
         Self { config }
     }
 
+    #[must_use]
     pub fn compress(&self, command: &str, output: &str, is_stderr: bool) -> Option<CompressionResult> {
         if !self.config.is_command_enabled(command) {
             return None;
@@ -37,14 +39,14 @@ impl Compressor {
         let filter_result = filters::compress(command, output, is_stderr, &command_config);
         
         let duration = start.elapsed();
-        let duration_ms = duration.as_millis() as u64;
+        let duration_ms = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
 
         match filter_result {
             Some((compressed, filter_name)) => {
                 let original_size = output.len();
                 let compressed_size = compressed.len();
                 let compression_ratio = if original_size > 0 {
-                    compressed_size as f32 / original_size as f32
+                    compressed_size as f64 / original_size as f64
                 } else {
                     1.0
                 };

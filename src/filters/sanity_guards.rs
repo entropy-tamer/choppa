@@ -1,3 +1,4 @@
+#[must_use] 
 pub fn git_status(output: &str) -> Option<String> {
     if !looks_like_git_status(output) {
         return None;
@@ -12,9 +13,10 @@ pub fn git_status(output: &str) -> Option<String> {
     let last = lines.iter().skip(lines.len() - 5).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - 10;
 
-    Some(format!("{}\n... {} lines hidden ...\n{}", first, hidden, last))
+    Some(format!("{first}\n... {hidden} lines hidden ...\n{last}"))
 }
 
+#[must_use] 
 pub fn git_log(output: &str) -> Option<String> {
     if !looks_like_git_log(output) {
         return None;
@@ -28,9 +30,10 @@ pub fn git_log(output: &str) -> Option<String> {
     let first = lines.iter().take(3).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - 3;
 
-    Some(format!("{}\n... {} commits hidden ...", first, hidden))
+    Some(format!("{first}\n... {hidden} commits hidden ..."))
 }
 
+#[must_use] 
 pub fn git_diff(output: &str) -> Option<String> {
     if !looks_like_git_diff(output) {
         return None;
@@ -45,9 +48,10 @@ pub fn git_diff(output: &str) -> Option<String> {
     let last = lines.iter().skip(lines.len() - 10).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - 20;
 
-    Some(format!("{}\n... {} diff lines hidden ...\n{}", first, hidden, last))
+    Some(format!("{first}\n... {hidden} diff lines hidden ...\n{last}"))
 }
 
+#[must_use] 
 pub fn docker_ps(output: &str) -> Option<String> {
     if !looks_like_docker_ps(output) {
         return None;
@@ -62,9 +66,10 @@ pub fn docker_ps(output: &str) -> Option<String> {
     let first_row = lines.get(1).copied().unwrap_or("");
     let hidden = lines.len() - 2;
 
-    Some(format!("{}\n{}\n... {} containers hidden ...", header, first_row, hidden))
+    Some(format!("{header}\n{first_row}\n... {hidden} containers hidden ..."))
 }
 
+#[must_use] 
 pub fn docker_build(output: &str) -> Option<String> {
     if !looks_like_docker_build(output) {
         return None;
@@ -79,9 +84,10 @@ pub fn docker_build(output: &str) -> Option<String> {
     let last = lines.iter().skip(lines.len() - 5).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - 10;
 
-    Some(format!("{}\n... {} build steps hidden ...\n{}", first, hidden, last))
+    Some(format!("{first}\n... {hidden} build steps hidden ...\n{last}"))
 }
 
+#[must_use] 
 pub fn npm_install(output: &str) -> Option<String> {
     if !looks_like_npm_install(output) {
         return None;
@@ -95,9 +101,10 @@ pub fn npm_install(output: &str) -> Option<String> {
     let summary = lines.iter().filter(|l| l.contains("added") || l.contains("up to date")).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - summary.lines().count();
 
-    Some(format!("{}\n... {} lines hidden ...", summary, hidden))
+    Some(format!("{summary}\n... {hidden} lines hidden ..."))
 }
 
+#[must_use] 
 pub fn npm_test(output: &str) -> Option<String> {
     if !looks_like_npm_test(output) {
         return None;
@@ -111,9 +118,10 @@ pub fn npm_test(output: &str) -> Option<String> {
     let summary = lines.iter().filter(|l| l.contains("PASS") || l.contains("FAIL") || l.contains("Tests:")).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - summary.lines().count();
 
-    Some(format!("{}\n... {} test lines hidden ...", summary, hidden))
+    Some(format!("{summary}\n... {hidden} test lines hidden ..."))
 }
 
+#[must_use] 
 pub fn cargo_build(output: &str) -> Option<String> {
     if !looks_like_cargo_build(output) {
         return None;
@@ -128,9 +136,10 @@ pub fn cargo_build(output: &str) -> Option<String> {
     let last = lines.iter().skip(lines.len() - 5).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - 10;
 
-    Some(format!("{}\n... {} build lines hidden ...\n{}", first, hidden, last))
+    Some(format!("{first}\n... {hidden} build lines hidden ...\n{last}"))
 }
 
+#[must_use] 
 pub fn cargo_test(output: &str) -> Option<String> {
     if !looks_like_cargo_test(output) {
         return None;
@@ -144,7 +153,7 @@ pub fn cargo_test(output: &str) -> Option<String> {
     let summary = lines.iter().filter(|l| l.contains("test result:") || l.contains("passed")).copied().collect::<Vec<_>>().join("\n");
     let hidden = lines.len() - summary.lines().count();
 
-    Some(format!("{}\n... {} test lines hidden ...", summary, hidden))
+    Some(format!("{summary}\n... {hidden} test lines hidden ..."))
 }
 
 fn looks_like_git_status(output: &str) -> bool {
@@ -164,7 +173,7 @@ fn looks_like_docker_ps(output: &str) -> bool {
 }
 
 fn looks_like_docker_build(output: &str) -> bool {
-    output.to_lowercase().contains("step") || output.contains("#")
+    output.to_lowercase().contains("step") || output.contains('#')
 }
 
 fn looks_like_npm_install(output: &str) -> bool {

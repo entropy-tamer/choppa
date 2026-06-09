@@ -2,6 +2,7 @@ fn looks_like_docker_system_output(output: &str) -> bool {
     output.contains("TYPE") && output.contains("TOTAL") && output.contains("ACTIVE")
 }
 
+#[must_use] 
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -15,7 +16,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let lines: Vec<&str> = trimmed.lines().collect();
     let out: Vec<String> = lines.iter()
         .filter(|line| !line.trim().is_empty())
-        .map(|line| line.to_string())
+        .map(std::string::ToString::to_string)
         .collect();
 
     if out.is_empty() {

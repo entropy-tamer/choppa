@@ -1,5 +1,6 @@
 use serde_json::Value;
 
+#[must_use]
 pub fn compress_json(value: Value) -> String {
     compress_json_value(value, 0)
 }
@@ -15,9 +16,9 @@ fn compress_json_value(value: Value, depth: usize) -> String {
                 n.as_i64().expect("operation should succeed").to_string()
             } else if let Some(f) = n.as_f64() {
                 if f.fract() == 0.0 {
-                    (f as i64).to_string()
+                    format!("{f:.0}")
                 } else {
-                    format!("{:.2}", f)
+                    format!("{f:.2}")
                 }
             } else {
                 n.to_string()
@@ -27,7 +28,7 @@ fn compress_json_value(value: Value, depth: usize) -> String {
             if s.len() > 50 {
                 format!("\"{}...\"", &s[..50])
             } else {
-                format!("\"{}\"", s)
+                format!("\"{s}\"")
             }
         }
         Value::Array(arr) => {
