@@ -218,6 +218,18 @@ fn apply_command_filter(
             return npm_list::compress(output, is_stderr).map(|c| (c, "npm_list".to_string()));
         }
         if command_lower.contains("test") {
+            // `npm test` in a vitest project runs vitest, but the command says
+            // only "test", so nothing here can tell which runner produced the
+            // output. Ask the runner filters before claiming it, or the npm
+            // filter's own formatting is what reaches the agent, glyphs and all.
+            for (name, run) in [
+                ("vitest", vitest::compress as fn(&str, bool) -> Option<String>),
+                ("pytest", pytest::compress as fn(&str, bool) -> Option<String>),
+            ] {
+                if let Some(result) = run(output, is_stderr) {
+                    return Some((result, name.to_string()));
+                }
+            }
             return npm_test::compress(output, is_stderr).map(|c| (c, "npm_test".to_string()));
         }
     }

@@ -24,6 +24,21 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return Some(result);
     }
 
+    // Vitest, by output rather than by command.
+    //
+    // Command-based dispatch cannot cover every way a runner is started.
+    // `npm test` is the live example: in a vitest project it runs vitest, but
+    // the command says only "test", so the npm filter claims it first and no
+    // glyph stripping happens. Sniffing the output is the only way to catch a
+    // runner reached through a wrapper choppa has never heard of.
+    //
+    // Placed before the C/C++ detections below, not after: an assertion diff
+    // can contain text that reads like a compiler or linter diagnostic, and a
+    // test failure is worth more than a guessed build error.
+    if let Some(result) = crate::filters::vitest::compress(trimmed, false) {
+        return Some(result);
+    }
+
     // Log detection
     if looks_like_log(&lines) {
         return Some(compress_log(&lines));
