@@ -1,5 +1,7 @@
 # Choppa — Terminal Output Compression
 
+![Choppa cover — a grinning fox with a chainsaw in a crumbling western town](images/cover.webp)
+
 Choppa compresses verbose CLI output into compact, readable summaries. Pipe any command through Choppa and get the signal without the noise.
 
 ## Quick Start
