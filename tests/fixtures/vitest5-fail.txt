@@ -1,0 +1,60 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.1 [39m[90m/home/kade/src/r/packages/coding-agent[39m
+
+ [31m❯[39m test/suite/zz-choppa-fixture.test.ts [2m([22m[2m4 tests[22m[2m | [22m[31m2 failed[39m[2m | [22m[33m1 skipped[39m[2m)[22m[32m 12[2mms[22m[39m
+   [31m❯[39m choppa vitest5 fixture capture [2m(4)[22m
+     [32m✓[39m passes so the run has a mixed shape[32m 2[2mms[22m[39m
+[31m     [31m×[31m fails with a string comparison[39m[32m 7[2mms[22m[39m
+[31m     [31m×[31m fails on a toContain[39m[32m 3[2mms[22m[39m
+     [2m[90m↓[39m[22m is skipped
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m test/suite/zz-choppa-fixture.test.ts[2m > [22mchoppa vitest5 fixture capture[2m > [22mfails with a string comparison
+[31m[1mAssertionError[22m: expected { retries: 12, mode: 'streaming' } to deeply equal { retries: 12, mode: 'settling' }[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[32m-   "mode": "settling",[39m
+[31m+   "mode": "streaming",[39m
+[2m    "retries": 12,[22m
+[2m  }[22m
+
+[36m [2m❯[22m test/suite/zz-choppa-fixture.test.ts:[2m9:52[22m[39m
+    [90m  7|[39m
+    [90m  8|[39m     it("fails with a string comparison", () => {
+    [90m  9|[39m         expect({ retries: 12, mode: "streaming" }).toEqual({ retries: …
+    [90m   |[39m                                                    [31m^[39m
+    [90m 10|[39m     });
+    [90m 11|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯[22m[39m
+
+[41m[1m FAIL [22m[49m test/suite/zz-choppa-fixture.test.ts[2m > [22mchoppa vitest5 fixture capture[2m > [22mfails on a toContain
+[31m[1mAssertionError[22m: expected 'edit /tmp/run.ts\n 1 export function …' to contain 'const retries = 12'[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[32m- const retries = 12[39m
+[31m+ edit /tmp/run.ts[39m
+[31m+  1 export function run() {[39m
+
+[36m [2m❯[22m test/suite/zz-choppa-fixture.test.ts:[2m13:64[22m[39m
+    [90m 11|[39m
+    [90m 12|[39m     it("fails on a toContain", () => {
+    [90m 13|[39m         expect("edit /tmp/run.ts\n 1 export function run() {").toConta…
+    [90m   |[39m                                                                [31m^[39m
+    [90m 14|[39m     });
+    [90m 15|[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m2 failed[39m[22m[2m | [22m[1m[32m1 passed[39m[22m[2m | [22m[33m1 skipped[39m[90m (4)[39m
+[2m   Start at [22m 18:00:02
+[2m   Duration [22m 196ms[2m (transform 55%, tests 19%, import 14%, worker 11%)[22m
+

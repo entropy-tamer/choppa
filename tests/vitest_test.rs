@@ -1,0 +1,231 @@
+//! Vitest filter tests.
+//!
+//! The load-bearing property across all of these is that compressed output is
+//! pure ASCII. A test runner is the single highest-volume source of decorative
+//! Unicode in a shell session, and every glyph that survives compression
+//! reaches the agent as a tool result, where the homoglyph detector sees it and
+//! charges the agent for a warning it did nothing to cause. So these assert
+//! ASCII-ness directly rather than eyeballing the rendering.
+
+use choppa::filters::vitest::{compress, strip_ansi, strip_homoglyphs};
+
+/// True when `s` contains any byte outside printable ASCII, tab, or newline.
+fn has_non_ascii(s: &str) -> bool {
+    s.bytes().any(|b| !(0x09..=0x0A).contains(&b) && !(0x20..=0x7E).contains(&b))
+}
+
+fn fixture(name: &str) -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name);
+    std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("read fixture {name}: {e}"))
+}
+
+// ---------------------------------------------------------------------------
+// ASCII guarantee
+// ---------------------------------------------------------------------------
+
+#[test]
+fn vitest5_failure_output_compresses_to_pure_ascii() {
+    let raw = fixture("vitest5-fail.txt");
+    let out = compress(&raw, false).expect("fixture must compress");
+
+    assert!(
+        !has_non_ascii(&out),
+        "non-ASCII survived compression: {:?}",
+        out.chars().filter(|c| !c.is_ascii()).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn vitest5_passing_output_compresses_to_pure_ascii() {
+    let raw = fixture("vitest5-pass.txt");
+    let out = compress(&raw, false).expect("fixture must compress");
+
+    assert!(!has_non_ascii(&out), "non-ASCII survived: {out:?}");
+}
+
+#[test]
+fn legacy_vitest_output_compresses_to_pure_ascii() {
+    let raw = fixture("vitest_old_format.txt");
+    let out = compress(&raw, false).expect("fixture must compress");
+
+    assert!(!has_non_ascii(&out), "non-ASCII survived: {out:?}");
+}
+
+/// The whole point of the change: these are the codepoints Vitest 5 emits that
+/// the previous map did not name. U+00D7 is the failure marker, so a missing
+/// entry means a failing run is invisible to the filter's own fail pattern.
+#[test]
+fn vitest5_marker_codepoints_are_mapped() {
+    // U+00D7 MULTIPLICATION SIGN - the Vitest 5 failure marker.
+    assert_eq!(strip_homoglyphs("\u{d7} failing test"), "x failing test");
+    // U+2193 DOWNWARDS ARROW - the Vitest 5 skipped marker.
+    assert_eq!(strip_homoglyphs("\u{2193} skipped test"), "- skipped test");
+    // U+276F - the file and location pointer.
+    assert_eq!(strip_homoglyphs("\u{276f} test/a.test.ts"), "> test/a.test.ts");
+    // U+2713 - the pass marker.
+    assert_eq!(strip_homoglyphs("\u{2713} passing"), "+ passing");
+    // U+250F - the rule Vitest 5 draws its separators with.
+    assert_eq!(strip_homoglyphs("a\u{250f}b"), "a-b");
+    // U+2026 - the code-frame elision.
+    assert_eq!(strip_homoglyphs("retries \u{2026}"), "retries ...");
+}
+
+/// A named map only covers glyphs somebody listed. The range sweep is what stops
+/// the next Vitest release from silently reintroducing the problem, so assert it
+/// catches codepoints nobody named.
+#[test]
+fn unnamed_decorative_codepoints_are_still_flattened() {
+    // U+2502 box drawings light vertical, U+25CF black circle, U+21B5 downwards
+    // arrow with tip leftwards -- none of these are in the named map.
+    for c in ['\u{2502}', '\u{25cf}', '\u{21b5}', '\u{2b1b}'] {
+        let mapped = strip_homoglyphs(&format!("a{c}b"));
+        assert!(mapped.is_ascii(), "U+{:04X} survived as {mapped:?}", c as u32);
+    }
+}
+
+/// Non-ASCII that is real text must be left alone. The sweep is scoped to
+/// decorative ranges precisely so it does not mangle content.
+#[test]
+fn text_outside_decorative_ranges_is_preserved() {
+    assert_eq!(strip_homoglyphs("caf\u{e9} na\u{ef}ve"), "caf\u{e9} na\u{ef}ve");
+    assert_eq!(strip_homoglyphs("\u{4f60}\u{597d}"), "\u{4f60}\u{597d}");
+}
+
+// ---------------------------------------------------------------------------
+// ANSI
+// ---------------------------------------------------------------------------
+
+/// Vitest 5 colourises the summary block, so an unstripped `^`-anchored pattern
+/// cannot match it and the filter silently degrades to a pass-through.
+#[test]
+fn ansi_sgr_sequences_are_stripped() {
+    let s = "\u{1b}[2m Tests \u{1b}[22m \u{1b}[1m\u{1b}[32m5 passed\u{1b}[39m\u{1b}[22m";
+    assert_eq!(strip_ansi(s), " Tests  5 passed");
+}
+
+/// Private-mode, erase-in-line and cursor-position sequences -- the ones a live
+/// progress renderer emits. `\u{3f}` (the `?` of `ESC[?25l`) is a parameter
+/// byte, so it has to be inside the parameter run or the final byte is read
+/// from the middle of the sequence.
+#[test]
+fn ansi_cursor_and_colour_sequences_are_stripped() {
+    let s = "\u{1b}[2K\u{1b}[1G\u{1b}[?25lhidden";
+    let out = strip_ansi(s);
+    assert_eq!(out, "hidden");
+}
+
+#[test]
+fn ansi_osc_title_sequence_is_stripped() {
+    // OSC terminated by BEL.
+    let s = "\u{1b}]0;title\u{7}body";
+    assert_eq!(strip_ansi(s), "body");
+    // OSC terminated by ST (ESC backslash).
+    let s = "\u{1b}]8;;http://x\u{1b}\\body";
+    assert_eq!(strip_ansi(s), "body");
+}
+
+#[test]
+fn ansi_stripping_preserves_multibyte_text() {
+    let s = "caf\u{e9} \u{1b}[31mr\u{e9}d\u{1b}[0m \u{1f600}";
+    assert_eq!(strip_ansi(s), "caf\u{e9} r\u{e9}d \u{1f600}");
+}
+
+/// A lone trailing ESC must not panic or loop.
+#[test]
+fn dangling_escape_is_dropped() {
+    assert_eq!(strip_ansi("text\u{1b}"), "text");
+    assert_eq!(strip_ansi("\u{1b}"), "");
+}
+
+// ---------------------------------------------------------------------------
+// Structure
+// ---------------------------------------------------------------------------
+
+#[test]
+fn vitest5_summary_is_recovered() {
+    let out = compress(&fixture("vitest5-fail.txt"), false).unwrap();
+    assert!(out.contains("Test Files: 1 failed (1)"), "{out}");
+    assert!(
+        out.contains("Tests: 2 failed | 1 passed | 1 skipped (4)"),
+        "{out}"
+    );
+    assert!(out.contains("Duration: 196ms"), "{out}");
+}
+
+/// Vitest 5 dropped the colon after the summary label; the pattern has to accept
+/// both spellings or the whole summary block is lost.
+#[test]
+fn summary_labels_match_with_and_without_a_colon() {
+    let with = "Test Files:  1 passed (1)\nTests:  1 passed (1)\nDuration:  1s\n";
+    let without = "Test Files  1 passed (1)\nTests  1 passed (1)\nDuration  1s\n";
+    for s in [with, without] {
+        let out = compress(s, false).unwrap();
+        assert!(out.contains("Test Files: 1 passed (1)"), "{out}");
+    }
+}
+
+/// Every failing test is reported, not just the first. A filter that keeps one
+/// failure and drops the rest is worse than no filter, because the agent sees a
+/// clean summary and assumes the rest passed.
+#[test]
+fn all_failing_tests_are_reported() {
+    let out = compress(&fixture("vitest5-fail.txt"), false).unwrap();
+    let blocks = out.matches("FAIL test/suite/zz-choppa-fixture.test.ts").count();
+    assert_eq!(blocks, 2, "expected both failure blocks in:\n{out}");
+    assert!(out.contains("fails with a string comparison"), "{out}");
+}
+
+/// The regression that made the pass count useless: after `+` replaces the
+/// check mark, every `+` line in an assertion diff is indistinguishable from a
+/// passing test line, and a run with one real pass reported six.
+#[test]
+fn diff_plus_lines_are_not_counted_as_passes() {
+    let out = compress(&fixture("vitest5-fail.txt"), false).unwrap();
+    assert!(
+        !out.contains("other tests passed"),
+        "pass count derived from marker lines instead of the summary:\n{out}"
+    );
+    assert!(
+        out.contains("+ Received"),
+        "the diff itself must survive:\n{out}"
+    );
+}
+
+#[test]
+fn source_frames_are_dropped_but_the_location_is_kept() {
+    let out = compress(&fixture("vitest5-fail.txt"), false).unwrap();
+    assert!(out.contains("test/suite/zz-choppa-fixture.test.ts:9:52"), "{out}");
+    // A numbered frame line is `    9|         expect(...)`.
+    assert!(!out.contains("9|"), "source frame leaked:\n{out}");
+}
+
+#[test]
+fn structural_lines_are_dropped() {
+    let out = compress(&fixture("vitest5-fail.txt"), false).unwrap();
+    assert!(!out.contains("RUN  v"), "banner leaked:\n{out}");
+    assert!(!out.contains("Failed Tests 2"), "section header leaked:\n{out}");
+    assert!(!out.contains("Start at"), "wall clock leaked:\n{out}");
+    assert!(!out.contains("[1/2]"), "block rule leaked:\n{out}");
+}
+
+// ---------------------------------------------------------------------------
+// Dispatch guards
+// ---------------------------------------------------------------------------
+
+#[test]
+fn non_vitest_output_is_declined() {
+    assert!(compress("total 0\ndrwxr-xr-x 2 root root 4096 Jan 1 .", false).is_none());
+    assert!(compress("", false).is_none());
+    assert!(compress("   \n  \n", false).is_none());
+}
+
+#[test]
+fn vitest5_is_detected_without_the_word_vitest() {
+    // The banner names the version, not the runner. Detection must key on the
+    // structure too, or a stripped path makes the whole filter a no-op.
+    let raw = fixture("vitest5-fail.txt").replace("vitest", "zz");
+    assert!(compress(&raw, false).is_some());
+}

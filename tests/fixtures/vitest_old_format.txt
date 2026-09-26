@@ -1,0 +1,23 @@
+ RUN  v1.6.0 /repo
+
+ ✓ test/alpha.test.ts (3 tests | 1 skipped) 12ms
+   ✓ resolves the anchor 4ms
+   ✗ keeps the generation 2ms
+   ↓ skipped case 0ms
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/alpha.test.ts > suite > keeps the generation
+AssertionError: expected 1 to be 2
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Duration  120ms
