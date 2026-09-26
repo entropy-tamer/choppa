@@ -93,7 +93,7 @@ Command-specific filters take priority over auto-detection. Dispatch routes comm
 ```mermaid
 flowchart LR
     A[Input Command] --> B{Command Prefix}
-    
+
     B -->|git| C{Git Subcommand}
     C -->|status| C1[git_status]
     C -->|log| C2[git_log]
@@ -104,7 +104,7 @@ flowchart LR
     C -->|pull| C7[git_pull]
     C -->|push| C8[git_push]
     C -->|stat| C9[git_stat]
-    
+
     B -->|docker| D{Docker Subcommand}
     D -->|ps| D1[docker_ps]
     D -->|images| D2[docker_images]
@@ -120,29 +120,29 @@ flowchart LR
     D -->|system| D12[docker_system]
     D -->|top| D13[docker_top]
     D -->|volume| D14[docker_volume]
-    
+
     B -->|npm| E{NPM Subcommand}
     E -->|install| E1[npm_install]
     E -->|list| E2[npm_list]
     E -->|test| E3[npm_test]
-    
+
     B -->|cargo| F{Cargo Subcommand}
     F -->|build| F1[cargo_build]
     F -->|clippy| F2[cargo_clippy]
     F -->|test| F3[cargo_test]
-    
+
     B -->|kubectl| G{Kubectl Subcommand}
     G -->|apply| G1[kubectl_apply]
     G -->|describe| G2[kubectl_describe]
     G -->|get| G3[kubectl_get]
     G -->|other| G4[kubectl generic]
-    
+
     B -->|terraform| H{Terraform Subcommand}
     H -->|apply| H1[terraform_apply]
     H -->|init| H2[terraform_init]
     H -->|plan| H3[terraform_plan]
     H -->|other| H4[terraform generic]
-    
+
     B -->|rspec| I1[rspec]
     B -->|rubocop| I2[rubocop]
     B -->|ruff| I3[ruff]
@@ -184,7 +184,7 @@ flowchart LR
     Q -->|vm list| Q1[azure_vm_list]
     Q -->|resource list| Q2[azure_resource_list]
     Q -->|other| Q3[azure generic]
-    
+
     B -->|unknown| R[auto_detect]
 ```
 
@@ -201,35 +201,35 @@ classDiagram
         CompressionResult : +f64 compression_ratio
         CompressionResult : +u64 duration_ms
         CompressionResult : +String filter_used
-    
+
     class Compressor
         Compressor : +Config config
         Compressor : +new(Config) Compressor
         Compressor : +compress(&str, &str, bool) Option~CompressionResult~
-    
+
     class Config
         Config : +bool enabled
         Config : +CompressionMode mode
         Config : +CompressionLevel default_level
         Config : +HashMap~String, CommandConfig~ command_overrides
         Config : +Vec~String~ disabled_commands
-    
+
     class CommandCompressionConfig
         CommandCompressionConfig : +bool enabled
         CommandCompressionConfig : +CompressionLevel level
         CommandCompressionConfig : +Vec~String~ custom_filters
-    
+
     enum CompressionMode
         CompressionMode : Off
         CompressionMode : Conservative
         CompressionMode : Aggressive
-    
+
     enum CompressionLevel
         CompressionLevel : None
         CompressionLevel : Low
         CompressionLevel : Medium
         CompressionLevel : High
-    
+
     Compressor --> Config
     Config --> CommandCompressionConfig
     Config --> CompressionMode
@@ -244,23 +244,23 @@ When no command-specific filter matches, auto-detect classifies output and appli
 ```mermaid
 flowchart TD
     A[Auto-Detect Input] --> B{Output Type}
-    
+
     B -->|JSON| C[JSON Detection]
     C --> C1{Valid JSON?}
     C1 -->|Yes| C2[JSON Compressor]
     C1 -->|No| D[Plain Text]
-    
+
     B -->|Log| E[Log Detection]
     E --> E1{Log-like?}
     E1 -->|Yes| E2[Log Compressor]
     E1 -->|No| D
-    
+
     B -->|Plain| D[Plain Text]
-    
+
     C2 --> F[Compressed Output]
     E2 --> F
     D --> F
-    
+
     subgraph Detection Logic
         C1
         E1
@@ -382,15 +382,17 @@ Cross-cutting concerns shared across filters:
 
 - **json_compress** — Deep JSON traversal with depth limit; string truncation; array/object summarization
 - **log_pattern** — Timestamp/level detection; line grouping by fingerprint; deduplication
-- **redact** — Sensitive key detection (19 keywords); header redaction; JSON recursive redaction
+- **redact** — Central text/JSON/header sanitization with high-confidence credential patterns; reports contain counts/categories only, never matched values
 - **sanity_guards** — Empty output prevention; filter result validation
+
+Sanitization runs before command-specific filters. A disabled or empty compression path still returns a redacted result when a finding is present.
 
 ## Usage
 
 ### As a Library
 
 ```rust
-use choppa::{Compressor, Config, CompressionMode};
+use choppa::{Compressor, Config, CompressionMode, sanitize_text};
 
 // Default config (conservative, medium level)
 let compressor = Compressor::default();
@@ -411,8 +413,9 @@ let config = Config {
 };
 let compressor = Compressor::new(config);
 
-// Compress output
-let result = compressor.compress("git status", output, false);
+// Sanitize before compression
+let safe = sanitize_text(output);
+let result = compressor.compress("git status", &safe.text, false);
 if let Some(result) = result {
     println!("{}", result.compressed);
     println!("Ratio: {:.2}", result.compression_ratio);

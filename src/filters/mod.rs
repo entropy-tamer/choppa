@@ -1,3 +1,7 @@
+pub mod cmake_build;
+pub mod ctest;
+pub mod gpp_build;
+pub mod shellcheck;
 pub mod auto_detect;
 pub mod json_compress;
 pub mod log_pattern;
@@ -186,23 +190,7 @@ fn apply_command_filter(
     }
 
     // Test runners, matched anywhere in the command and ahead of every
-    // package-manager branch below. Two independent reasons, both of which
-    // have already cost real invocations:
-    //
-    //   Order. A runner is nearly always invoked through something else, so
-    //   the package-manager branch matches first and returns. Dispatch returns
-    //   on the first branch producing output, and a package-manager filter
-    //   does not recognise runner output, so the call falls through to
-    //   auto_detect -- which strips no homoglyphs. That is how
-    //   `pnpm exec vitest` shipped every glyph unstripped (24830cb).
-    //
-    //   Breadth. `starts_with("pytest")` is false for `python -m pytest` and
-    //   `uv run pytest`, and `poetry run pytest` was shadowed by the poetry
-    //   branch. A `starts_with` check is not a weaker filter; it is an
-    //   unreachable one wherever the runner is not the command itself.
-    //
-    // The runner name is matched, never the bare word "test", which fires on
-    // `cargo nextest` and on any path containing "test".
+    // package-manager branch. See 24830cb, fb25596, f426b4b, a31700d.
     if command_lower.contains("vitest") {
         return vitest::compress(output, is_stderr).map(|c| (c, "vitest".to_string()));
     }
@@ -218,10 +206,7 @@ fn apply_command_filter(
             return npm_list::compress(output, is_stderr).map(|c| (c, "npm_list".to_string()));
         }
         if command_lower.contains("test") {
-            // `npm test` in a vitest project runs vitest, but the command says
-            // only "test", so nothing here can tell which runner produced the
-            // output. Ask the runner filters before claiming it, or the npm
-            // filter's own formatting is what reaches the agent, glyphs and all.
+            // `npm test` in a vitest project runs vitest but names no runner.
             for (name, run) in [
                 ("vitest", vitest::compress as fn(&str, bool) -> Option<String>),
                 ("pytest", pytest::compress as fn(&str, bool) -> Option<String>),
@@ -381,6 +366,26 @@ fn apply_command_filter(
             return azure::compress_resource_list(output, is_stderr).map(|c| (c, "azure_resource_list".to_string()));
         }
         return azure::compress_generic(output, is_stderr).map(|c| (c, "azure".to_string()));
+    }
+
+    // g++ / gcc / clang / gpp
+    if command_lower.starts_with("g++") || command_lower.starts_with("gcc") || command_lower.starts_with("clang") || command_lower.starts_with("clang++") {
+        return gpp_build::compress(output, is_stderr).map(|c| (c, "gpp_build".to_string()));
+    }
+
+    // shellcheck
+    if command_lower.starts_with("shellcheck") {
+        return shellcheck::compress(output, is_stderr).map(|c| (c, "shellcheck".to_string()));
+    }
+
+    // ctest
+    if command_lower.starts_with("ctest") {
+        return ctest::compress(output, is_stderr).map(|c| (c, "ctest".to_string()));
+    }
+
+    // cmake --build
+    if command_lower.starts_with("cmake") && command_lower.contains("--build") {
+        return cmake_build::compress(output, is_stderr).map(|c| (c, "cmake_build".to_string()));
     }
 
     None

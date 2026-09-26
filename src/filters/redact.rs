@@ -1,4 +1,6 @@
-use regex::Regex;
+use regex::{Captures, Regex};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 static SENSITIVE_KEYWORDS: LazyLock<Vec<&'static str>> = LazyLock::new(|| {
@@ -29,9 +31,94 @@ static SENSITIVE_HEADERS_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&pattern).expect("operation should succeed")
 });
 
-#[must_use] 
+static PRIVATE_KEY_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?s)-----BEGIN [^\r\n]+ PRIVATE KEY-----.*?-----END [^\r\n]+ PRIVATE KEY-----")
+        .expect("operation should succeed")
+});
+
+static KNOWN_TOKEN_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\b(?:AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|xox[baprs]-[A-Za-z0-9-]{10,})\b")
+        .expect("operation should succeed")
+});
+
+static BEARER_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?i)((?:authorization|proxy-authorization)\s*:\s*bearer\s+)[A-Za-z0-9._~+/=-]{12,}",
+    )
+    .expect("operation should succeed")
+});
+
+static QUOTED_ASSIGNMENT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)((?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key)\s*[:=]\s*)(["'])([^"']{6,})(["'])"#)
+        .expect("operation should succeed")
+});
+
+static UNQUOTED_ASSIGNMENT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)((?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key)\s*[:=]\s*)[^\s\"',;}\]]{6,}"#)
+        .expect("operation should succeed")
+});
+
+static JSON_ASSIGNMENT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)(\"[^\"]*(?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key)[^\"]*\"\s*:\s*\")([^\"]*)(\")"#)
+        .expect("operation should succeed")
+});
+
+static DEFAULT_SECRET_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"(?i)(\bdefault\s*\(\s*["'])[^"']{6,}(["']\s*\))"#)
+        .expect("operation should succeed")
+});
+
+static URL_CREDENTIALS_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(https?://[^/\s:@]+:)[^@\s/]+@").expect("operation should succeed")
+});
+
+static ENVIRONMENT_VALUE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?im)^([A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|PRIVATE|AUTH|COOKIE|SESSION|VAULT)[A-Z0-9_]*=)\S+$")
+        .expect("operation should succeed")
+});
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SanitizeReport {
+    pub count: usize,
+    pub kinds: BTreeMap<String, usize>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SanitizeResult {
+    pub text: String,
+    pub report: SanitizeReport,
+}
+
+impl SanitizeReport {
+    fn record(&mut self, kind: &str) {
+        self.count += 1;
+        *self.kinds.entry(kind.to_string()).or_insert(0) += 1;
+    }
+}
+
+fn replace_with<F>(
+    text: &str,
+    pattern: &Regex,
+    kind: &str,
+    report: &mut SanitizeReport,
+    replacement: F,
+) -> String
+where
+    F: Fn(&Captures<'_>) -> String,
+{
+    pattern
+        .replace_all(text, |captures: &Captures<'_>| {
+            report.record(kind);
+            replacement(captures)
+        })
+        .into_owned()
+}
+
+#[must_use]
 pub fn redact_headers(output: &str) -> String {
-    SENSITIVE_HEADERS_RE.replace_all(output, "${1}${2}: [REDACTED]").to_string()
+    SENSITIVE_HEADERS_RE
+        .replace_all(output, "${1}${2}: [REDACTED]")
+        .to_string()
 }
 
 pub fn redact_json(value: &serde_json::Value) -> serde_json::Value {
@@ -40,8 +127,12 @@ pub fn redact_json(value: &serde_json::Value) -> serde_json::Value {
             let mut new_map = serde_json::Map::new();
             for (key, val) in map {
                 if is_sensitive_key(key) {
-                    new_map.insert(key.clone(), serde_json::Value::String("[REDACTED]".to_string()));
-                } else if key.eq_ignore_ascii_case("env") || key.eq_ignore_ascii_case("environment") {
+                    new_map.insert(
+                        key.clone(),
+                        serde_json::Value::String("[REDACTED]".to_string()),
+                    );
+                } else if key.eq_ignore_ascii_case("env") || key.eq_ignore_ascii_case("environment")
+                {
                     new_map.insert(key.clone(), redact_env_list(val));
                 } else {
                     new_map.insert(key.clone(), redact_json(val));
@@ -59,7 +150,9 @@ pub fn redact_json(value: &serde_json::Value) -> serde_json::Value {
 
 fn is_sensitive_key(key: &str) -> bool {
     let lower = key.to_lowercase();
-    SENSITIVE_KEYWORDS.iter().any(|kw| lower.contains(kw))
+    SENSITIVE_KEYWORDS
+        .iter()
+        .any(|keyword| lower.contains(keyword))
 }
 
 fn redact_env_list(value: &serde_json::Value) -> serde_json::Value {
@@ -70,20 +163,92 @@ fn redact_env_list(value: &serde_json::Value) -> serde_json::Value {
                 if let serde_json::Value::String(s) = item {
                     if let Some((key, _)) = s.split_once('=') {
                         if is_sensitive_key(key) {
-                            serde_json::Value::String(format!("{key}=[REDACTED]"))
-                        } else {
-                            item.clone()
+                            return serde_json::Value::String(format!("{key}=[REDACTED]"));
                         }
-                    } else {
-                        item.clone()
                     }
-                } else {
-                    item.clone()
                 }
+                item.clone()
             })
             .collect();
         serde_json::Value::Array(new_arr)
     } else {
         redact_json(value)
+    }
+}
+
+/// Remove high-confidence credentials and internal secrets from arbitrary text.
+///
+/// This function intentionally does not return matched values in its report.
+/// Callers may use the redacted text for model context, while retaining the
+/// report for metadata-only audit records.
+#[must_use]
+pub fn sanitize_text(text: &str) -> SanitizeResult {
+    let mut report = SanitizeReport::default();
+    let mut result = text.to_string();
+
+    result = replace_with(&result, &PRIVATE_KEY_RE, "private-key", &mut report, |_| {
+        "[REDACTED:private-key]".to_string()
+    });
+    result = replace_with(&result, &KNOWN_TOKEN_RE, "known-token", &mut report, |_| {
+        "[REDACTED:token]".to_string()
+    });
+    result = replace_with(
+        &result,
+        &BEARER_RE,
+        "bearer-token",
+        &mut report,
+        |captures| format!("{}[REDACTED:token]", &captures[1]),
+    );
+    result = replace_with(
+        &result,
+        &QUOTED_ASSIGNMENT_RE,
+        "credential-assignment",
+        &mut report,
+        |captures| {
+            format!(
+                "{}{}[REDACTED:credential]{}",
+                &captures[1], &captures[2], &captures[4]
+            )
+        },
+    );
+    result = replace_with(
+        &result,
+        &UNQUOTED_ASSIGNMENT_RE,
+        "credential-assignment",
+        &mut report,
+        |captures| format!("{}[REDACTED:credential]", &captures[1]),
+    );
+    result = replace_with(
+        &result,
+        &JSON_ASSIGNMENT_RE,
+        "json-credential",
+        &mut report,
+        |captures| format!("{}[REDACTED:credential]{}", &captures[1], &captures[3]),
+    );
+    result = replace_with(
+        &result,
+        &DEFAULT_SECRET_RE,
+        "default-secret",
+        &mut report,
+        |captures| format!("{}[REDACTED:default]{}", &captures[1], &captures[2]),
+    );
+    result = replace_with(
+        &result,
+        &URL_CREDENTIALS_RE,
+        "url-credentials",
+        &mut report,
+        |captures| format!("{}[REDACTED:credentials]@", &captures[1]),
+    );
+    result = replace_with(
+        &result,
+        &ENVIRONMENT_VALUE_RE,
+        "environment-value",
+        &mut report,
+        |captures| format!("{}[REDACTED:environment]", &captures[1]),
+    );
+
+    SanitizeResult {
+        text: result,
+        report,
     }
 }

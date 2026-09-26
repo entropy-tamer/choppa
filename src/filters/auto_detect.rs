@@ -1,6 +1,6 @@
 use regex::Regex;
 use std::sync::LazyLock;
-use crate::filters::json_compress;
+use crate::filters::{json_compress, gpp_build, shellcheck, ctest};
 
 static LOG_PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}|\d{2}:\d{2}:\d{2}|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})").expect("operation should succeed"));
 static LOG_LEVEL_PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL|TRACE|CRITICAL)\b").expect("operation should succeed"));
@@ -24,17 +24,24 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return Some(result);
     }
 
-    // Vitest, by output rather than by command.
-    //
-    // Command-based dispatch cannot cover every way a runner is started.
-    // `npm test` is the live example: in a vitest project it runs vitest, but
-    // the command says only "test", so the npm filter claims it first and no
-    // glyph stripping happens. Sniffing the output is the only way to catch a
-    // runner reached through a wrapper choppa has never heard of.
-    //
-    // Placed before the C/C++ detections below, not after: an assertion diff
-    // can contain text that reads like a compiler or linter diagnostic, and a
-    // test failure is worth more than a guessed build error.
+    // g++/gcc/clang detection
+    if let Some(result) = gpp_build::compress(trimmed, false) {
+        return Some(result);
+    }
+
+    // shellcheck detection
+    if let Some(result) = shellcheck::compress(trimmed, false) {
+        return Some(result);
+    }
+
+    // ctest detection
+    if let Some(result) = ctest::compress(trimmed, false) {
+        return Some(result);
+    }
+
+    // Vitest by output: a runner reached through a wrapper choppa has never
+    // heard of. Ahead of the C/C++ detections -- a test failure is worth more
+    // than a guessed build error. See a31700d.
     if let Some(result) = crate::filters::vitest::compress(trimmed, false) {
         return Some(result);
     }

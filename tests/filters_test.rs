@@ -30,10 +30,10 @@ Changes not staged for commit:
 
     let config = Config::default();
     let compressor = Compressor::new(config);
-    
+
     let result = compressor.compress("git status", git_status, false);
     assert!(result.is_some());
-    
+
     let compressed = result.expect("operation should succeed");
     assert!(compressed.compressed.contains("unstaged(21):"));
     assert_eq!(compressed.filter_used, "git_status");
@@ -61,10 +61,10 @@ fn test_log_pattern_compression() {
 
     let config = Config::default();
     let compressor = Compressor::new(config);
-    
+
     let result = compressor.compress("test", log_output, false);
     assert!(result.is_some());
-    
+
     let compressed = result.expect("operation should succeed");
     assert!(compressed.compressed.len() < log_output.len());
 }
@@ -106,24 +106,42 @@ Set-Cookie: session_id=session-xyz789
 
     let config = Config::default();
     let compressor = Compressor::new(config);
-    
+
     let result = compressor.compress("curl", sensitive_output, false);
     assert!(result.is_some());
-    
+
     let compressed = result.expect("operation should succeed");
     assert!(!compressed.compressed.is_empty());
+    assert!(!compressed.compressed.contains("secret-token-12345"));
+    assert!(!compressed.compressed.contains("super-secret-key"));
+    assert!(compressed.redactions > 0);
 }
 
 #[test]
-fn test_compression_disabled() {
-    let output = "Some output";
-    
+fn test_redaction_when_compression_disabled() {
+    let output = "password=DO_NOT_RETURN_CANARY";
     let config = Config {
         mode: CompressionMode::Off,
         ..Config::default()
     };
     let compressor = Compressor::new(config);
-    
+
+    let result = compressor.compress("test", output, false).expect("redaction should return a safe result");
+    assert!(!result.compressed.contains("DO_NOT_RETURN_CANARY"));
+    assert_eq!(result.filter_used, "redact");
+        assert!(result.redactions >= 1);
+}
+
+#[test]
+fn test_compression_disabled() {
+    let output = "Some output";
+
+    let config = Config {
+        mode: CompressionMode::Off,
+        ..Config::default()
+    };
+    let compressor = Compressor::new(config);
+
     let result = compressor.compress("test", output, false);
     assert!(result.is_none());
 }
@@ -131,10 +149,10 @@ fn test_compression_disabled() {
 #[test]
 fn test_short_output_not_compressed() {
     let short_output = "Short output";
-    
+
     let config = Config::default();
     let compressor = Compressor::new(config);
-    
+
     let result = compressor.compress("test", short_output, false);
     assert!(result.is_none());
 }
