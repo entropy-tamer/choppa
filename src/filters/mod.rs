@@ -185,6 +185,19 @@ fn apply_command_filter(
         }
     }
 
+    // vitest first, ahead of every package-manager branch below.
+    //
+    // The real invocations are `pnpm exec vitest`, `yarn vitest`, `npx vitest`
+    // and `bunx vitest`, so a `contains("vitest")` check placed after the
+    // npm/yarn/pnpm/bun branches is dead code: those branches return first, and
+    // a runner that does not recognise vitest output returns None, so the call
+    // falls through to auto_detect and every glyph reaches the tool result
+    // unstripped. The `contains` form still matters -- `vitest` is a subcommand
+    // far more often than it is the command -- so it is kept, just moved.
+    if command_lower.contains("vitest") {
+        return vitest::compress(output, is_stderr).map(|c| (c, "vitest".to_string()));
+    }
+
     if command_lower.starts_with("npm") {
         if command_lower.contains("install") {
             return npm_install::compress(output, is_stderr).map(|c| (c, "npm_install".to_string()));
@@ -276,9 +289,6 @@ fn apply_command_filter(
     }
     if command_lower.starts_with("bun") {
         return bun::compress(output, is_stderr).map(|c| (c, "bun".to_string()));
-    }
-    if command_lower.contains("vitest") {
-        return vitest::compress(output, is_stderr).map(|c| (c, "vitest".to_string()));
     }
     if command_lower.starts_with("poetry") {
         if command_lower.contains("install") || command_lower.contains("add") || command_lower.contains("update") {
