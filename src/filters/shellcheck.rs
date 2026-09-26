@@ -1,0 +1,127 @@
+use regex::Regex;
+
+fn looks_like_shellcheck_output(output: &str) -> bool {
+    output.contains("SC") && (output.contains("(error)") || output.contains("(warning)") || output.contains("(info)"))
+}
+
+#[must_use]
+pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
+    let trimmed = output.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if !looks_like_shellcheck_output(trimmed) {
+        return None;
+    }
+
+    // Actual shellcheck format:
+    // file line N:
+    // CODE
+    // ^-- SCXXXX (error): message
+    // OR: file:line:col: SCXXXX (error): message (when using --format=gcc)
+    
+    let re_gcc = Regex::new(r"^(.+?):(\d+):(\d+):\s+(SC\d+)\s+\((error|warning|info)\):\s*(.+)$").ok()?;
+    let re_default = Regex::new(r"^\s*\^\s*--\s+(SC\d+)\s+\((error|warning|info)\):\s*(.+)$").ok()?;
+
+    let mut errors = Vec::new();
+    let mut warnings = Vec::new();
+    let mut infos = Vec::new();
+    let mut files = std::collections::HashSet::new();
+    let mut current_file = String::new();
+    let mut current_line = String::new();
+
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+
+        // Try GCC format first: file:line:col: SCXXXX (severity): message
+        if let Some(caps) = re_gcc.captures(trimmed) {
+            let file = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+            let line_num = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+            let code = caps.get(4).map(|m| m.as_str()).unwrap_or("");
+            let severity = caps.get(5).map(|m| m.as_str()).unwrap_or("");
+            let msg = caps.get(6).map(|m| m.as_str()).unwrap_or("");
+
+            files.insert(file.to_string());
+            let entry = format!("{file}:{line_num} {code}: {msg}");
+            match severity {
+                "error" => errors.push(entry),
+                "warning" => warnings.push(entry),
+                "info" => infos.push(entry),
+                _ => warnings.push(entry),
+            }
+            continue;
+        }
+
+        // Try default format: ^-- SCXXXX (severity): message (need context from previous lines)
+        if let Some(caps) = re_default.captures(trimmed) {
+            let code = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+            let severity = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+            let msg = caps.get(3).map(|m| m.as_str()).unwrap_or("");
+
+            let file_ctx = if !current_file.is_empty() {
+                format!("{current_file}:{current_line}")
+            } else {
+                "unknown".to_string()
+            };
+            files.insert(current_file.clone());
+
+            let entry = format!("{file_ctx} {code}: {msg}");
+            match severity {
+                "error" => errors.push(entry),
+                "warning" => warnings.push(entry),
+                "info" => infos.push(entry),
+                _ => warnings.push(entry),
+            }
+            continue;
+        }
+
+        // Track file context: "In file line N:"
+        if let Some(caps) = Regex::new(r"^In\s+(.+?)\s+line\s+(\d+):").ok()?.captures(trimmed) {
+            current_file = caps.get(1).map(|m| m.as_str()).unwrap_or("").to_string();
+            current_line = caps.get(2).map(|m| m.as_str()).unwrap_or("").to_string();
+        }
+    }
+
+    if errors.is_empty() && warnings.is_empty() && infos.is_empty() {
+        return None;
+    }
+
+    let mut out = String::new();
+    out.push_str(&format!("shellcheck: {} file(s), {} error(s), {} warning(s), {} info\n", 
+        files.len(), errors.len(), warnings.len(), infos.len()));
+
+    if !errors.is_empty() {
+        out.push_str("  Errors:\n");
+        for e in errors.iter().take(10) {
+            out.push_str(&format!("    {e}\n"));
+        }
+        if errors.len() > 10 {
+            out.push_str(&format!("    ... {} more errors\n", errors.len() - 10));
+        }
+    }
+
+    if !warnings.is_empty() {
+        out.push_str("  Warnings:\n");
+        for w in warnings.iter().take(10) {
+            out.push_str(&format!("    {w}\n"));
+        }
+        if warnings.len() > 10 {
+            out.push_str(&format!("    ... {} more warnings\n", warnings.len() - 10));
+        }
+    }
+
+    if !infos.is_empty() {
+        out.push_str("  Info:\n");
+        for i in infos.iter().take(5) {
+            out.push_str(&format!("    {i}\n"));
+        }
+        if infos.len() > 5 {
+            out.push_str(&format!("    ... {} more info\n", infos.len() - 5));
+        }
+    }
+
+    Some(out)
+}
