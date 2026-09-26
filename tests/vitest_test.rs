@@ -8,6 +8,7 @@
 //! ASCII-ness directly rather than eyeballing the rendering.
 
 use choppa::filters::vitest::{compress, strip_ansi, strip_homoglyphs};
+use choppa::{Compressor, Config};
 
 /// True when `s` contains any byte outside printable ASCII, tab, or newline.
 fn has_non_ascii(s: &str) -> bool {
@@ -228,4 +229,62 @@ fn vitest5_is_detected_without_the_word_vitest() {
     // structure too, or a stripped path makes the whole filter a no-op.
     let raw = fixture("vitest5-fail.txt").replace("vitest", "zz");
     assert!(compress(&raw, false).is_some());
+}
+
+// ---------------------------------------------------------------------------
+// The work-pool call path
+// ---------------------------------------------------------------------------
+
+/// `work-pool` never calls `vitest::compress` directly. `executor.rs` does
+///
+///     self.compressor.compress(command, &sanitized.text, false)
+///
+/// with `Compressor::new(Config::default())`, and the filter is chosen by
+/// `command_lower.contains("vitest")` rather than by sniffing the output. Both
+/// are properties of the public API, so both are testable here -- and both are
+/// ways for the filter to be silently bypassed while its own unit tests stay
+/// green. The only work-pool step not covered here is `security::sanitize_text`,
+/// which redacts secrets and adds no Unicode.
+#[test]
+fn compressor_routes_a_vitest_command_to_the_vitest_filter() {
+    let compressor = Compressor::new(Config::default());
+    let raw = fixture("vitest5-fail.txt");
+
+    let result = compressor
+        .compress(
+            "pnpm exec vitest run test/suite/foo.test.ts",
+            &raw,
+            false,
+        )
+        .expect("vitest command must compress");
+
+    assert_eq!(result.filter_used, "vitest");
+    assert!(!has_non_ascii(&result.compressed), "{:?}", result.compressed);
+    assert!(result.compressed.contains("Test Files:"), "{}", result.compressed);
+}
+
+/// The dispatch is on the command string. A vitest run reached by some other
+/// spelling is not compressed, so the output keeps every glyph. Worth pinning
+/// because it is the difference between "the filter is broken" and "the filter
+/// was never called".
+#[test]
+fn a_command_without_vitest_in_it_does_not_reach_the_vitest_filter() {
+    let compressor = Compressor::new(Config::default());
+    let raw = fixture("vitest5-fail.txt");
+
+    let result = compressor.compress("node ./run-tests.mjs", &raw, false);
+
+    assert!(
+        result.is_none_or(|r| r.filter_used != "vitest"),
+        "the vitest filter must not fire on an unrelated command"
+    );
+}
+
+/// `Config::default()` is `Conservative`. If that mode ever stops dispatching
+/// the vitest filter, every test below would still pass while the agent got
+/// raw glyphs again.
+#[test]
+fn default_config_enables_the_command() {
+    let config = Config::default();
+    assert!(config.is_command_enabled("pnpm exec vitest run test/a.test.ts"));
 }
