@@ -185,17 +185,29 @@ fn apply_command_filter(
         }
     }
 
-    // vitest first, ahead of every package-manager branch below.
+    // Test runners, matched anywhere in the command and ahead of every
+    // package-manager branch below. Two independent reasons, both of which
+    // have already cost real invocations:
     //
-    // The real invocations are `pnpm exec vitest`, `yarn vitest`, `npx vitest`
-    // and `bunx vitest`, so a `contains("vitest")` check placed after the
-    // npm/yarn/pnpm/bun branches is dead code: those branches return first, and
-    // a runner that does not recognise vitest output returns None, so the call
-    // falls through to auto_detect and every glyph reaches the tool result
-    // unstripped. The `contains` form still matters -- `vitest` is a subcommand
-    // far more often than it is the command -- so it is kept, just moved.
+    //   Order. A runner is nearly always invoked through something else, so
+    //   the package-manager branch matches first and returns. Dispatch returns
+    //   on the first branch producing output, and a package-manager filter
+    //   does not recognise runner output, so the call falls through to
+    //   auto_detect -- which strips no homoglyphs. That is how
+    //   `pnpm exec vitest` shipped every glyph unstripped (24830cb).
+    //
+    //   Breadth. `starts_with("pytest")` is false for `python -m pytest` and
+    //   `uv run pytest`, and `poetry run pytest` was shadowed by the poetry
+    //   branch. A `starts_with` check is not a weaker filter; it is an
+    //   unreachable one wherever the runner is not the command itself.
+    //
+    // The runner name is matched, never the bare word "test", which fires on
+    // `cargo nextest` and on any path containing "test".
     if command_lower.contains("vitest") {
         return vitest::compress(output, is_stderr).map(|c| (c, "vitest".to_string()));
+    }
+    if command_lower.contains("pytest") {
+        return pytest::compress(output, is_stderr).map(|c| (c, "pytest".to_string()));
     }
 
     if command_lower.starts_with("npm") {
@@ -222,9 +234,6 @@ fn apply_command_filter(
         }
     }
 
-    if command_lower.starts_with("pytest") {
-        return pytest::compress(output, is_stderr).map(|c| (c, "pytest".to_string()));
-    }
 
     if command_lower.starts_with("kubectl") {
         if command_lower.contains("apply") {
