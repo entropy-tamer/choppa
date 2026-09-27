@@ -4,32 +4,13 @@ fn looks_like_golangci_lint_output(output: &str) -> bool {
     output.contains(".go:") || output.contains("issues")
 }
 
-fn strip_ansi(s: &str) -> String {
-    // Simple ANSI escape code removal
-    let mut result = String::new();
-    let mut chars = s.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '\x1b' {
-            if chars.peek() == Some(&'[') {
-                chars.next();
-                // Skip until 'm'
-                while let Some(&next) = chars.peek() {
-                    chars.next();
-                    if next == 'm' {
-                        break;
-                    }
-                }
-            }
-        } else {
-            result.push(c);
-        }
-    }
-    result
-}
-
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
-    let trimmed = strip_ansi(output.trim());
+    // The shared stripper, not a private copy. The private one this replaced
+    // only understood `ESC [ ... m`, so any other CSI — `ESC[2K` erase-in-line
+    // is the one that shows up in practice — swallowed every following
+    // character up to the next `m`, deleting real diagnostics.
+    let trimmed = crate::waste::strip_ansi(output.trim());
     if trimmed.is_empty() {
         return Some("no issues".to_string());
     }
@@ -41,7 +22,8 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     let lines: Vec<&str> = trimmed.lines().collect();
 
-    let mut linter_locs: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    let mut linter_locs: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
     let mut linter_order: Vec<String> = Vec::new();
 
     for line in &lines {

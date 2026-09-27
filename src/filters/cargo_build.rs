@@ -1,10 +1,76 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CARGO_ERROR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^error(\[E\d+\])?:\s*(.+)").expect("literal pattern for re_cargo_error")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CARGO_WARNING: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^warning:\s*(.+)").expect("literal pattern for re_cargo_warning")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CARGO_LOCATION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\s*-->\s*(.+?):(\d+):\d+").expect("literal pattern for re_cargo_location")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CARGO_BUILD_NOISE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^\s*(Compiling|Checking|Downloading|Downloaded|Finished|Packaging|Archiving|Uploading|Updating|Locking|Adding|Removing|Fresh)\s+").expect("literal pattern for re_cargo_build_noise")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CARGO_WARNING_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^warning:.*(\d+) warnings?").expect("literal pattern for re_cargo_warning_summary")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CARGO_HELP_NOTE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\s*=\s*(help|note):\s*").expect("literal pattern for re_cargo_help_note")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CARGO_MORE_INFO: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^For more information about this error")
+        .expect("literal pattern for re_cargo_more_info")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CARGO_COULD_NOT_COMPILE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^error: could not compile")
+        .expect("literal pattern for re_cargo_could_not_compile")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CARGO_ABORTING: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^error: aborting due to").expect("literal pattern for re_cargo_aborting")
+});
 
 fn looks_like_cargo_build_output(output: &str) -> bool {
     output.contains("Compiling") || output.contains("error:") || output.contains("warning:")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -14,17 +80,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    let re_cargo_error = Regex::new(r"^error(\[E\d+\])?:\s*(.+)").ok()?;
-    let re_cargo_warning = Regex::new(r"^warning:\s*(.+)").ok()?;
-    let re_cargo_location = Regex::new(r"^\s*-->\s*(.+?):(\d+):\d+").ok()?;
-    let re_cargo_build_noise = Regex::new(r"(?i)^\s*(Compiling|Checking|Downloading|Downloaded|Finished|Packaging|Archiving|Uploading|Updating|Locking|Adding|Removing|Fresh)\s+").ok()?;
-    let re_cargo_warning_summary = Regex::new(r"^warning:.*(\d+) warnings?").ok()?;
-    let re_cargo_help_note = Regex::new(r"^\s*=\s*(help|note):\s*").ok()?;
-    let re_cargo_more_info = Regex::new(r"^For more information about this error").ok()?;
-    let re_cargo_could_not_compile = Regex::new(r"^error: could not compile").ok()?;
-    let re_cargo_aborting = Regex::new(r"^error: aborting due to").ok()?;
-
     let lines: Vec<&str> = output.lines().collect();
+    // Kept, not discarded: the per-crate rollup is the only place rustc says
+    // *which crate* produced the warnings. See `filters::rustc`.
+    let crate_rollup = crate::filters::rustc::collect(output);
 
     #[derive(Clone)]
     struct Diagnostic {
@@ -40,7 +99,11 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let mut warn_count = 0;
     let mut error_count = 0;
 
-    let flush_current = |diags: &mut Vec<Diagnostic>, current: &mut Option<Diagnostic>, has_errors: &mut bool, warn_count: &mut i32, error_count: &mut i32| {
+    let flush_current = |diags: &mut Vec<Diagnostic>,
+                         current: &mut Option<Diagnostic>,
+                         has_errors: &mut bool,
+                         warn_count: &mut i32,
+                         error_count: &mut i32| {
         if let Some(c) = current.take() {
             if c.severity == "error" {
                 *has_errors = true;
@@ -60,33 +123,39 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Skip noise
-        if re_cargo_build_noise.is_match(trimmed) {
+        if RE_CARGO_BUILD_NOISE.is_match(trimmed) {
             continue;
         }
 
         // Skip warning summary lines
-        if re_cargo_warning_summary.is_match(trimmed) {
+        if RE_CARGO_WARNING_SUMMARY.is_match(trimmed) {
             continue;
         }
 
         // Skip "For more information..."
-        if re_cargo_more_info.is_match(trimmed) {
+        if RE_CARGO_MORE_INFO.is_match(trimmed) {
             continue;
         }
 
         // Skip "could not compile" and "aborting"
-        if re_cargo_could_not_compile.is_match(trimmed) || re_cargo_aborting.is_match(trimmed) {
+        if RE_CARGO_COULD_NOT_COMPILE.is_match(trimmed) || RE_CARGO_ABORTING.is_match(trimmed) {
             continue;
         }
 
         // Skip help/note lines
-        if re_cargo_help_note.is_match(trimmed) {
+        if RE_CARGO_HELP_NOTE.is_match(trimmed) {
             continue;
         }
 
         // Error line
-        if let Some(caps) = re_cargo_error.captures(trimmed) {
-            flush_current(&mut diags, &mut current, &mut has_errors, &mut warn_count, &mut error_count);
+        if let Some(caps) = RE_CARGO_ERROR.captures(trimmed) {
+            flush_current(
+                &mut diags,
+                &mut current,
+                &mut has_errors,
+                &mut warn_count,
+                &mut error_count,
+            );
             let code = if caps[1].is_empty() {
                 String::new()
             } else {
@@ -102,8 +171,14 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Warning line
-        if let Some(caps) = re_cargo_warning.captures(trimmed) {
-            flush_current(&mut diags, &mut current, &mut has_errors, &mut warn_count, &mut error_count);
+        if let Some(caps) = RE_CARGO_WARNING.captures(trimmed) {
+            flush_current(
+                &mut diags,
+                &mut current,
+                &mut has_errors,
+                &mut warn_count,
+                &mut error_count,
+            );
             current = Some(Diagnostic {
                 severity: "warning".to_string(),
                 code: String::new(),
@@ -114,7 +189,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Location line
-        if let Some(caps) = re_cargo_location.captures(trimmed) {
+        if let Some(caps) = RE_CARGO_LOCATION.captures(trimmed) {
             if let Some(ref mut c) = current {
                 c.location = format!("{}:{}", &caps[1], &caps[2]);
             }
@@ -122,7 +197,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
     }
 
-    flush_current(&mut diags, &mut current, &mut has_errors, &mut warn_count, &mut error_count);
+    flush_current(
+        &mut diags,
+        &mut current,
+        &mut has_errors,
+        &mut warn_count,
+        &mut error_count,
+    );
 
     // Fallback if nothing found
     if diags.is_empty() {
@@ -132,7 +213,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             if trimmed.is_empty() {
                 continue;
             }
-            if re_cargo_build_noise.is_match(trimmed) {
+            if RE_CARGO_BUILD_NOISE.is_match(trimmed) {
                 continue;
             }
             // Has non-noise content we didn't parse
@@ -196,6 +277,9 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     out.push(String::new());
     out.push(format!("{error_count} error(s), {warn_count} warning(s)"));
+    if let Some(rollup) = crate::filters::rustc::format(&crate_rollup) {
+        out.push(rollup);
+    }
 
     Some(out.join("\n"))
 }

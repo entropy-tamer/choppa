@@ -3,10 +3,13 @@ use std::sync::LazyLock;
 
 static PATTERN_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
     vec![
-        Regex::new(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}").expect("operation should succeed"),
-        Regex::new(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?\b").expect("operation should succeed"),
+        Regex::new(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+            .expect("operation should succeed"),
+        Regex::new(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?\b")
+            .expect("operation should succeed"),
         Regex::new(r"\b\d+(\.\d+)?(ms|ns|us|µs|s|m|h)\b").expect("operation should succeed"),
-        Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?").expect("operation should succeed"),
+        Regex::new(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?")
+            .expect("operation should succeed"),
         Regex::new(r"\b\d{4}[-/]\d{2}[-/]\d{2}\b").expect("operation should succeed"),
         Regex::new(r"\b[0-9a-fA-F]{8,}\b").expect("operation should succeed"),
         Regex::new(r"(\w+=)\S+").expect("operation should succeed"),
@@ -17,7 +20,7 @@ static PATTERN_REGEXES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
 
 const PLACEHOLDER: &str = "<*>";
 
-#[must_use] 
+#[must_use]
 pub fn compress_log_patterns(lines: &[&str]) -> Option<String> {
     if lines.len() < 10 {
         return None;

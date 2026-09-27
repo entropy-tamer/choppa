@@ -1,11 +1,42 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RUBOCOP_OFFENSE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(.+?):(\d+):\d+:\s*[CWEF]:\s*(.+?):\s*(.+)")
+        .expect("literal pattern for re_rubocop_offense")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RUBOCOP_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(\d+)\s+files?\s+inspected,\s*(\d+)\s+offenses?")
+        .expect("literal pattern for re_rubocop_summary")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RUBOCOP_AUTO: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(\d+)\s+offenses?\s+autocorrectable").expect("literal pattern for re_rubocop_auto")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RUBOCOP_CARET: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*\^+\s*$").expect("literal pattern for re_rubocop_caret"));
+
 use std::collections::HashMap;
 
 fn looks_like_rubocop_output(output: &str) -> bool {
     output.contains("offense") || output.contains("inspected") || output.contains(": C:")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -14,11 +45,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_rubocop_output(trimmed) {
         return None;
     }
-
-    let re_rubocop_offense = Regex::new(r"^(.+?):(\d+):\d+:\s*[CWEF]:\s*(.+?):\s*(.+)").ok()?;
-    let re_rubocop_summary = Regex::new(r"(\d+)\s+files?\s+inspected,\s*(\d+)\s+offenses?").ok()?;
-    let re_rubocop_auto = Regex::new(r"(\d+)\s+offenses?\s+autocorrectable").ok()?;
-    let re_rubocop_caret = Regex::new(r"^\s*\^+\s*$").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -36,19 +62,19 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     for line in &lines {
         let trimmed = line.trim();
 
-        if re_rubocop_caret.is_match(trimmed) {
+        if RE_RUBOCOP_CARET.is_match(trimmed) {
             continue;
         }
-        if re_rubocop_summary.is_match(trimmed) {
+        if RE_RUBOCOP_SUMMARY.is_match(trimmed) {
             summary_line = trimmed.to_string();
             continue;
         }
-        if re_rubocop_auto.is_match(trimmed) {
+        if RE_RUBOCOP_AUTO.is_match(trimmed) {
             auto_line = trimmed.to_string();
             continue;
         }
 
-        if let Some(caps) = re_rubocop_offense.captures(trimmed) {
+        if let Some(caps) = RE_RUBOCOP_OFFENSE.captures(trimmed) {
             offenses.push(Offense {
                 file: caps[1].to_string(),
                 line: caps[2].to_string(),

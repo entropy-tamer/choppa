@@ -1,10 +1,66 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_TESTS_FAILED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(\d+) failed").expect("literal pattern for re_tests_failed"));
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_TESTS_PASSED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)(\d+) passed").expect("literal pattern for re_tests_passed"));
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_TESTS_SKIPPED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(\d+) skipped").expect("literal pattern for re_tests_skipped")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_FAIL_BLOCK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^\s*(FAIL|FAILED|x)\s+").expect("literal pattern for re_fail_block")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_FAIL_SUITE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^FAIL\s+(.+)").expect("literal pattern for re_fail_suite"));
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_SUMMARY_SECTION: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(Tests?|Test Suites?|Snapshots?|Time):")
+        .expect("literal pattern for re_summary_section")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_MOCHA_PASSING: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(\d+) passing").expect("literal pattern for re_mocha_passing"));
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_MOCHA_FAILING: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(\d+) failing").expect("literal pattern for re_mocha_failing"));
 
 fn looks_like_npm_test_output(output: &str) -> bool {
-    output.contains("Test Suites") || output.contains("Tests") || output.contains("passing") || output.contains("failing")
+    output.contains("Test Suites")
+        || output.contains("Tests")
+        || output.contains("passing")
+        || output.contains("failing")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -13,15 +69,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_npm_test_output(trimmed) {
         return None;
     }
-
-    let re_tests_failed = Regex::new(r"(?i)(\d+) failed").ok()?;
-    let re_tests_passed = Regex::new(r"(?i)(\d+) passed").ok()?;
-    let re_tests_skipped = Regex::new(r"(?i)(\d+) skipped").ok()?;
-    let re_fail_block = Regex::new(r"(?i)^\s*(FAIL|FAILED|x)\s+").ok()?;
-    let re_fail_suite = Regex::new(r"(?i)^FAIL\s+(.+)").ok()?;
-    let re_summary_section = Regex::new(r"(?i)^(Tests?|Test Suites?|Snapshots?|Time):").ok()?;
-    let re_mocha_passing = Regex::new(r"(\d+) passing").ok()?;
-    let re_mocha_failing = Regex::new(r"(\d+) failing").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -37,34 +84,41 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         let trimmed = line.trim();
 
         // Collect summary section lines
-        if re_summary_section.is_match(trimmed) {
+        if RE_SUMMARY_SECTION.is_match(trimmed) {
             summary_lines.push(trimmed.to_string());
             found_summary = true;
 
-            if let Some(caps) = re_tests_failed.captures(trimmed) {
+            if let Some(caps) = RE_TESTS_FAILED.captures(trimmed) {
                 total_failed = caps[1].parse().unwrap_or(0);
             }
-            if let Some(caps) = re_tests_passed.captures(trimmed) {
+            if let Some(caps) = RE_TESTS_PASSED.captures(trimmed) {
                 total_passed = caps[1].parse().unwrap_or(0);
             }
-            if let Some(caps) = re_tests_skipped.captures(trimmed) {
+            if let Some(caps) = RE_TESTS_SKIPPED.captures(trimmed) {
                 total_skipped = caps[1].parse().unwrap_or(0);
             }
             continue;
         }
 
         // Detect start of failure block
-        if re_fail_block.is_match(trimmed) || re_fail_suite.is_match(trimmed) ||
-           trimmed.contains("FAIL") && (trimmed.contains(".test.") || trimmed.contains(".spec.")) {
+        if RE_FAIL_BLOCK.is_match(trimmed)
+            || RE_FAIL_SUITE.is_match(trimmed)
+            || trimmed.contains("FAIL")
+                && (trimmed.contains(".test.") || trimmed.contains(".spec."))
+        {
             in_failure = true;
             failures.push(line.to_string());
             continue;
         }
 
         // Detect error assertion lines
-        if trimmed.contains("Expected:") || trimmed.contains("Received:") ||
-           trimmed.contains("expect(") || trimmed.contains("AssertionError") ||
-           trimmed.contains("Error:") || trimmed.contains("thrown:") {
+        if trimmed.contains("Expected:")
+            || trimmed.contains("Received:")
+            || trimmed.contains("expect(")
+            || trimmed.contains("AssertionError")
+            || trimmed.contains("Error:")
+            || trimmed.contains("thrown:")
+        {
             in_failure = true;
             failures.push(line.to_string());
             continue;
@@ -79,7 +133,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             }
             if trimmed.starts_with("PASS") || trimmed.starts_with("Test Suites:") {
                 in_failure = false;
-                if re_summary_section.is_match(trimmed) {
+                if RE_SUMMARY_SECTION.is_match(trimmed) {
                     summary_lines.push(trimmed.to_string());
                     found_summary = true;
                 }
@@ -95,12 +149,12 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         for line in &lines {
             let trimmed = line.trim();
             if trimmed.contains("passing") {
-                if let Some(caps) = re_mocha_passing.captures(trimmed) {
+                if let Some(caps) = RE_MOCHA_PASSING.captures(trimmed) {
                     total_passed = caps[1].parse().unwrap_or(0);
                 }
             }
             if trimmed.contains("failing") {
-                if let Some(caps) = re_mocha_failing.captures(trimmed) {
+                if let Some(caps) = RE_MOCHA_FAILING.captures(trimmed) {
                     total_failed = caps[1].parse().unwrap_or(0);
                 }
             }

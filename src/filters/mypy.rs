@@ -1,11 +1,34 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_MYPY_ERROR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(.+?):(\d+):\s*(error|warning|note):\s*(.+?)(?:\s+\[(.+?)\])?\s*$")
+        .expect("literal pattern for re_mypy_error")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_MYPY_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^Found\s+\d+\s+errors?\s+in").expect("literal pattern for re_mypy_summary")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_MYPY_SUCCESS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^Success:").expect("literal pattern for re_mypy_success"));
+
 use std::collections::HashMap;
 
 fn looks_like_mypy_output(output: &str) -> bool {
     output.contains("error:") || output.contains("Success:") || output.contains("Found")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -14,10 +37,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_mypy_output(trimmed) {
         return None;
     }
-
-    let re_mypy_error = Regex::new(r"^(.+?):(\d+):\s*(error|warning|note):\s*(.+?)(?:\s+\[(.+?)\])?\s*$").ok()?;
-    let re_mypy_summary = Regex::new(r"(?i)^Found\s+\d+\s+errors?\s+in").ok()?;
-    let re_mypy_success = Regex::new(r"(?i)^Success:").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -35,12 +54,12 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     for line in &lines {
         let trimmed = line.trim();
 
-        if re_mypy_summary.is_match(trimmed) || re_mypy_success.is_match(trimmed) {
+        if RE_MYPY_SUMMARY.is_match(trimmed) || RE_MYPY_SUCCESS.is_match(trimmed) {
             summary_line = trimmed.to_string();
             continue;
         }
 
-        if let Some(caps) = re_mypy_error.captures(trimmed) {
+        if let Some(caps) = RE_MYPY_ERROR.captures(trimmed) {
             let level = &caps[3];
             if level == "note" {
                 continue;

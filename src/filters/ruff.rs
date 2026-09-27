@@ -1,11 +1,38 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RUFF_PROBLEM: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(.+?):(\d+):\d+:\s+([A-Z]+\d+)\s+(.+)")
+        .expect("literal pattern for re_ruff_problem")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RUFF_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^Found\s+(\d+)\s+errors?").expect("literal pattern for re_ruff_summary")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RUFF_FIXABLE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\d+\s+fixable").expect("literal pattern for re_ruff_fixable")
+});
+
 use std::collections::HashMap;
 
 fn looks_like_ruff_output(output: &str) -> bool {
-    output.contains(": E") || output.contains(": F") || output.contains(": W") || output.contains("Found")
+    output.contains(": E")
+        || output.contains(": F")
+        || output.contains(": W")
+        || output.contains("Found")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -14,10 +41,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_ruff_output(trimmed) {
         return None;
     }
-
-    let re_ruff_problem = Regex::new(r"^(.+?):(\d+):\d+:\s+([A-Z]+\d+)\s+(.+)").ok()?;
-    let re_ruff_summary = Regex::new(r"(?i)^Found\s+(\d+)\s+errors?").ok()?;
-    let re_ruff_fixable = Regex::new(r"(?i)\d+\s+fixable").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -35,15 +58,15 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     for line in &lines {
         let trimmed = line.trim();
 
-        if re_ruff_fixable.is_match(trimmed) {
+        if RE_RUFF_FIXABLE.is_match(trimmed) {
             fixable_msg = trimmed.to_string();
             continue;
         }
-        if re_ruff_summary.is_match(trimmed) {
+        if RE_RUFF_SUMMARY.is_match(trimmed) {
             continue;
         }
 
-        if let Some(caps) = re_ruff_problem.captures(trimmed) {
+        if let Some(caps) = RE_RUFF_PROBLEM.captures(trimmed) {
             problems.push(RuffProblem {
                 file: caps[1].to_string(),
                 line: caps[2].to_string(),

@@ -1,7 +1,31 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_GCC: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(.+?):(\d+):(\d+):\s+(SC\d+)\s+\((error|warning|info)\):\s*(.+)$")
+        .expect("literal pattern for re_gcc")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_DEFAULT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\s*\^\s*--\s+(SC\d+)\s+\((error|warning|info)\):\s*(.+)$")
+        .expect("literal pattern for re_default")
+});
+
+/// This one was built inside the per-line loop, so it was recompiled for every
+/// line of every shellcheck run.
+static RE_SHELLCHECK_FILE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^In\s+(.+?)\s+line\s+(\d+):").expect("literal pattern for re_shellcheck_file")
+});
 
 fn looks_like_shellcheck_output(output: &str) -> bool {
-    output.contains("SC") && (output.contains("(error)") || output.contains("(warning)") || output.contains("(info)"))
+    output.contains("SC")
+        && (output.contains("(error)") || output.contains("(warning)") || output.contains("(info)"))
 }
 
 #[must_use]
@@ -19,9 +43,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     // CODE
     // ^-- SCXXXX (error): message
     // OR: file:line:col: SCXXXX (error): message (when using --format=gcc)
-    
-    let re_gcc = Regex::new(r"^(.+?):(\d+):(\d+):\s+(SC\d+)\s+\((error|warning|info)\):\s*(.+)$").ok()?;
-    let re_default = Regex::new(r"^\s*\^\s*--\s+(SC\d+)\s+\((error|warning|info)\):\s*(.+)$").ok()?;
 
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
@@ -37,7 +58,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Try GCC format first: file:line:col: SCXXXX (severity): message
-        if let Some(caps) = re_gcc.captures(trimmed) {
+        if let Some(caps) = RE_GCC.captures(trimmed) {
             let file = caps.get(1).map(|m| m.as_str()).unwrap_or("");
             let line_num = caps.get(2).map(|m| m.as_str()).unwrap_or("");
             let code = caps.get(4).map(|m| m.as_str()).unwrap_or("");
@@ -56,7 +77,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Try default format: ^-- SCXXXX (severity): message (need context from previous lines)
-        if let Some(caps) = re_default.captures(trimmed) {
+        if let Some(caps) = RE_DEFAULT.captures(trimmed) {
             let code = caps.get(1).map(|m| m.as_str()).unwrap_or("");
             let severity = caps.get(2).map(|m| m.as_str()).unwrap_or("");
             let msg = caps.get(3).map(|m| m.as_str()).unwrap_or("");
@@ -79,7 +100,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Track file context: "In file line N:"
-        if let Some(caps) = Regex::new(r"^In\s+(.+?)\s+line\s+(\d+):").ok()?.captures(trimmed) {
+        if let Some(caps) = RE_SHELLCHECK_FILE.captures(trimmed) {
             current_file = caps.get(1).map(|m| m.as_str()).unwrap_or("").to_string();
             current_line = caps.get(2).map(|m| m.as_str()).unwrap_or("").to_string();
         }
@@ -90,8 +111,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     let mut out = String::new();
-    out.push_str(&format!("shellcheck: {} file(s), {} error(s), {} warning(s), {} info\n", 
-        files.len(), errors.len(), warnings.len(), infos.len()));
+    out.push_str(&format!(
+        "shellcheck: {} file(s), {} error(s), {} warning(s), {} info\n",
+        files.len(),
+        errors.len(),
+        warnings.len(),
+        infos.len()
+    ));
 
     if !errors.is_empty() {
         out.push_str("  Errors:\n");

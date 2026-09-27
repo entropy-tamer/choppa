@@ -1,9 +1,14 @@
+use crate::filters::{ctest, gpp_build, json_compress, shellcheck};
 use regex::Regex;
 use std::sync::LazyLock;
-use crate::filters::{json_compress, gpp_build, shellcheck, ctest};
 
-static LOG_PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}|\d{2}:\d{2}:\d{2}|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})").expect("operation should succeed"));
-static LOG_LEVEL_PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\b(DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL|TRACE|CRITICAL)\b").expect("operation should succeed"));
+static LOG_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}|\d{2}:\d{2}:\d{2}|\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})").expect("operation should succeed")
+});
+static LOG_LEVEL_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(DEBUG|INFO|WARN(?:ING)?|ERROR|FATAL|TRACE|CRITICAL)\b")
+        .expect("operation should succeed")
+});
 
 #[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
@@ -87,16 +92,118 @@ fn looks_like_log(lines: &[&str]) -> bool {
 }
 
 fn compress_log(lines: &[&str]) -> String {
-    // Simple log compression: show first 5 and last 5 lines
-    if lines.len() <= 10 {
-        return lines.join("\n");
+    // Log-shaped output is the one place where "first N and last N" is actively
+    // the wrong policy: a service that has been failing for an hour puts the
+    // failure in the middle of the window and the first five lines are
+    // yesterday's start-up chatter. Measured on the audit corpus, a
+    // `journalctl` capture lost its only `status=1/FAILURE` line to exactly
+    // this.
+    //
+    // So: signal-bearing lines win a slot in the window, and the remaining
+    // slots go to the head and tail as before. Repetition is the common case
+    // in a log, so each distinct fingerprint is kept once.
+    let mut signals: Vec<&str> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for line in lines {
+        if is_log_signal(line) {
+            seen.insert(log_fingerprint(line));
+        }
+    }
+    let mut emitted: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for line in lines {
+        if is_log_signal(line) && emitted.insert(log_fingerprint(line)) {
+            signals.push(line);
+        }
     }
 
-    let first = lines.iter().take(5).copied().collect::<Vec<_>>().join("\n");
-    let last = lines.iter().skip(lines.len() - 5).copied().collect::<Vec<_>>().join("\n");
-    let hidden = lines.len() - 10;
+    const MAX_SIGNALS: usize = 10;
+    if signals.len() > MAX_SIGNALS {
+        let extra = signals.len() - MAX_SIGNALS;
+        signals.truncate(MAX_SIGNALS);
+        let mut out = signals.join("\n");
+        out.push_str(&format!("\n... {extra} further problem line(s) hidden ..."));
+        return out;
+    }
 
-    format!("{first}\n... {hidden} log lines hidden ...\n{last}")
+    if signals.is_empty() {
+        if lines.len() <= 10 {
+            return lines.join("\n");
+        }
+        let first = lines.iter().take(5).copied().collect::<Vec<_>>().join("\n");
+        let last = lines
+            .iter()
+            .skip(lines.len() - 5)
+            .copied()
+            .collect::<Vec<_>>()
+            .join("\n");
+        return format!(
+            "{first}\n... {} log lines hidden ...\n{last}",
+            lines.len() - 10
+        );
+    }
+
+    // Context lines, skipping anything whose fingerprint a signal already used.
+    // Skipping only for *exact* equality with a kept line let a run of twenty
+    // identical failures put five copies in the head window while the dedup
+    // reported one.
+    let is_repeat = |l: &str| seen.contains(&log_fingerprint(l));
+    let head: Vec<&str> = lines
+        .iter()
+        .take(5)
+        .copied()
+        .filter(|l| !is_repeat(l))
+        .collect();
+    let tail: Vec<&str> = lines
+        .iter()
+        .skip(lines.len().saturating_sub(5))
+        .copied()
+        .filter(|l| !is_repeat(l))
+        .collect();
+
+    let mut parts: Vec<String> = Vec::new();
+    if !head.is_empty() {
+        parts.push(head.join("\n"));
+    }
+    parts.push(signals.join("\n"));
+    if !tail.is_empty() {
+        parts.push(tail.join("\n"));
+    }
+    parts.join("\n")
+}
+
+/// Does this log line report something that went wrong?
+///
+/// Mirrors the audit tool's signal rules, narrowed to the forms a log actually
+/// carries. A line mentioning the word "error" in passing is not a problem
+/// line; one that says `status=1/FAILURE` or starts `error:` is.
+fn is_log_signal(line: &str) -> bool {
+    let l = line.trim_start();
+    l.contains("status=1/FAILURE")
+        || l.contains("status=2/FAILURE")
+        || l.contains("status=255/FAILURE")
+        || l.starts_with("error:")
+        || l.starts_with("ERROR")
+        || l.starts_with("FATAL")
+        || l.starts_with("CRITICAL")
+        || l.starts_with("panic")
+        || l.contains("OOMKilled")
+        || l.contains("Segmentation fault")
+        || l.contains("Traceback (most recent call last)")
+}
+
+/// A log line reduced to its variable parts, so thirty identical failures
+/// fingerprint as one.
+fn log_fingerprint(line: &str) -> String {
+    line.split_whitespace()
+        .filter(|w| {
+            // Timestamps, pids and durations are what makes a repeat a repeat.
+            !(w.len() >= 6
+                && w.as_bytes()
+                    .iter()
+                    .all(|c| c.is_ascii_digit() || *c == b':' || *c == b'-' || *c == b'.'))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn compress_plain_text(lines: &[&str]) -> String {
@@ -105,8 +212,18 @@ fn compress_plain_text(lines: &[&str]) -> String {
         return lines.join("\n");
     }
 
-    let first = lines.iter().take(10).copied().collect::<Vec<_>>().join("\n");
-    let last = lines.iter().skip(lines.len() - 10).copied().collect::<Vec<_>>().join("\n");
+    let first = lines
+        .iter()
+        .take(10)
+        .copied()
+        .collect::<Vec<_>>()
+        .join("\n");
+    let last = lines
+        .iter()
+        .skip(lines.len() - 10)
+        .copied()
+        .collect::<Vec<_>>()
+        .join("\n");
     let hidden = lines.len() - 20;
 
     format!("{first}\n... {hidden} lines hidden ...\n{last}")

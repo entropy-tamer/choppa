@@ -2,7 +2,7 @@ fn looks_like_git_branch_output(output: &str) -> bool {
     output.contains("* ") || output.contains("remotes/")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -72,7 +72,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     // Summarize remote branches
     if !remote.is_empty() {
         result.push_str(&format!("\n{} remote branches", remote.len()));
-        
+
         // Group by prefix (e.g. feat/, fix/, release/)
         let mut prefix_counts = std::collections::HashMap::new();
         for r in &remote {
@@ -91,10 +91,11 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
                 }
             }
         }
-        
+
         if !prefix_counts.is_empty() {
             result.push_str(": ");
-            let parts: Vec<String> = prefix_counts.iter()
+            let parts: Vec<String> = prefix_counts
+                .iter()
                 .map(|(prefix, count)| format!("{prefix}({count})"))
                 .collect();
             result.push_str(&parts.join(", "));

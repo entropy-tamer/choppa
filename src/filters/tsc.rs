@@ -1,11 +1,43 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_TSC_ERROR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(.+?)\((\d+),\d+\):\s*error\s+(TS\d+):\s*(.+)")
+        .expect("literal pattern for re_tsc_error")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_TSC_FOUND_ERRORS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^Found\s+\d+\s+errors?\s+in\s+\d+\s+files?")
+        .expect("literal pattern for re_tsc_found_errors")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_TSC_FOUND_ERRORS_SINGLE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^Found\s+\d+\s+errors?\.")
+        .expect("literal pattern for re_tsc_found_errors_single")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_TSC_TILDE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*~+\s*$").expect("literal pattern for re_tsc_tilde"));
+
 use std::collections::HashMap;
 
 fn looks_like_tsc_output(output: &str) -> bool {
     output.contains("error TS") || output.contains("Found") || output.contains("TS")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -14,11 +46,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_tsc_output(trimmed) {
         return None;
     }
-
-    let re_tsc_error = Regex::new(r"^(.+?)\((\d+),\d+\):\s*error\s+(TS\d+):\s*(.+)").ok()?;
-    let re_tsc_found_errors = Regex::new(r"(?i)^Found\s+\d+\s+errors?\s+in\s+\d+\s+files?").ok()?;
-    let re_tsc_found_errors_single = Regex::new(r"(?i)^Found\s+\d+\s+errors?\.").ok()?;
-    let re_tsc_tilde = Regex::new(r"^\s*~+\s*$").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -40,17 +67,17 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Skip tilde underlines
-        if re_tsc_tilde.is_match(trimmed) {
+        if RE_TSC_TILDE.is_match(trimmed) {
             continue;
         }
 
         // Skip "Found N errors" summary
-        if re_tsc_found_errors.is_match(trimmed) || re_tsc_found_errors_single.is_match(trimmed) {
+        if RE_TSC_FOUND_ERRORS.is_match(trimmed) || RE_TSC_FOUND_ERRORS_SINGLE.is_match(trimmed) {
             continue;
         }
 
         // Parse error lines
-        if let Some(caps) = re_tsc_error.captures(line) {
+        if let Some(caps) = RE_TSC_ERROR.captures(line) {
             errors.push(TscError {
                 file: caps[1].to_string(),
                 line: caps[2].to_string(),
@@ -65,10 +92,11 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         // Check if there's any non-empty content we couldn't parse
         for line in &lines {
             let trimmed = line.trim();
-            if trimmed.is_empty() || re_tsc_tilde.is_match(trimmed) {
+            if trimmed.is_empty() || RE_TSC_TILDE.is_match(trimmed) {
                 continue;
             }
-            if re_tsc_found_errors.is_match(trimmed) || re_tsc_found_errors_single.is_match(trimmed) {
+            if RE_TSC_FOUND_ERRORS.is_match(trimmed) || RE_TSC_FOUND_ERRORS_SINGLE.is_match(trimmed)
+            {
                 continue;
             }
             // Has unparseable content, return raw
@@ -102,7 +130,11 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     out.push(String::new());
-    out.push(format!("{} errors in {} files", errors.len(), file_set.len()));
+    out.push(format!(
+        "{} errors in {} files",
+        errors.len(),
+        file_set.len()
+    ));
 
     Some(out.join("\n"))
 }

@@ -1,10 +1,67 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_ADDED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"added (\d+) packages?").expect("literal pattern for re_added"));
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_REMOVED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"removed (\d+) packages?").expect("literal pattern for re_removed")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_CHANGED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"changed (\d+) packages?").expect("literal pattern for re_changed")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_UPDATED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"updated (\d+) packages?").expect("literal pattern for re_updated")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_AUDIT_CLEAN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"found 0 vulnerabilities").expect("literal pattern for re_audit_clean")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_AUDIT_ISSUES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(\d+ vulnerabilities? \(.*?\))").expect("literal pattern for re_audit_issues")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_NPM_WARN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^npm warn").expect("literal pattern for re_npm_warn"));
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_NPM_ERR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^npm error|^ERR!").expect("literal pattern for re_npm_err"));
 
 fn looks_like_npm_install_output(output: &str) -> bool {
-    output.contains("added") || output.contains("removed") || output.contains("changed") || output.contains("updated")
+    output.contains("added")
+        || output.contains("removed")
+        || output.contains("changed")
+        || output.contains("updated")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -13,15 +70,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_npm_install_output(trimmed) {
         return None;
     }
-
-    let re_added = Regex::new(r"added (\d+) packages?").ok()?;
-    let re_removed = Regex::new(r"removed (\d+) packages?").ok()?;
-    let re_changed = Regex::new(r"changed (\d+) packages?").ok()?;
-    let re_updated = Regex::new(r"updated (\d+) packages?").ok()?;
-    let re_audit_clean = Regex::new(r"found 0 vulnerabilities").ok()?;
-    let re_audit_issues = Regex::new(r"(\d+ vulnerabilities? \(.*?\))").ok()?;
-    let re_npm_warn = Regex::new(r"(?i)^npm warn").ok()?;
-    let re_npm_err = Regex::new(r"(?i)^npm error|^ERR!").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -37,29 +85,33 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Capture warnings
-        if re_npm_warn.is_match(trimmed) {
+        if RE_NPM_WARN.is_match(trimmed) {
             warnings.push(trimmed.to_string());
             continue;
         }
 
         // Capture errors
-        if re_npm_err.is_match(trimmed) {
+        if RE_NPM_ERR.is_match(trimmed) {
             errors.push(trimmed.to_string());
             continue;
         }
 
         // Capture summary line
-        if re_added.is_match(trimmed) || re_removed.is_match(trimmed) || re_changed.is_match(trimmed) || re_updated.is_match(trimmed) {
+        if RE_ADDED.is_match(trimmed)
+            || RE_REMOVED.is_match(trimmed)
+            || RE_CHANGED.is_match(trimmed)
+            || RE_UPDATED.is_match(trimmed)
+        {
             summary_line = trimmed.to_string();
             continue;
         }
 
         // Capture audit info
-        if re_audit_clean.is_match(trimmed) {
+        if RE_AUDIT_CLEAN.is_match(trimmed) {
             audit_line = String::new();
             continue;
         }
-        if re_audit_issues.is_match(trimmed) {
+        if RE_AUDIT_ISSUES.is_match(trimmed) {
             audit_line = trimmed.to_string();
             continue;
         }
@@ -74,16 +126,16 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     // Build compact summary
     if !summary_line.is_empty() {
         let mut parts = Vec::new();
-        if let Some(caps) = re_added.captures(&summary_line) {
+        if let Some(caps) = RE_ADDED.captures(&summary_line) {
             parts.push(format!("added {} packages", &caps[1]));
         }
-        if let Some(caps) = re_removed.captures(&summary_line) {
+        if let Some(caps) = RE_REMOVED.captures(&summary_line) {
             parts.push(format!("removed {} packages", &caps[1]));
         }
-        if let Some(caps) = re_changed.captures(&summary_line) {
+        if let Some(caps) = RE_CHANGED.captures(&summary_line) {
             parts.push(format!("changed {} packages", &caps[1]));
         }
-        if let Some(caps) = re_updated.captures(&summary_line) {
+        if let Some(caps) = RE_UPDATED.captures(&summary_line) {
             parts.push(format!("updated {} packages", &caps[1]));
         }
 

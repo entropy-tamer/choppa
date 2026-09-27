@@ -1,11 +1,57 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_ESLINT_PROBLEM: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\s*(\d+):(\d+)\s+(error|warning)\s+(.+?)\s{2,}(\S+)\s*$")
+        .expect("literal pattern for re_eslint_problem")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_ESLINT_FILE_HEADER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(\S.*\.\w+)\s*$").expect("literal pattern for re_eslint_file_header")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_ESLINT_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(\d+)\s+problems?\s+\((\d+)\s+errors?,\s*(\d+)\s+warnings?\)")
+        .expect("literal pattern for re_eslint_summary")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_ESLINT_FIXABLE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(\d+)\s+errors?\s+and\s+(\d+)\s+warnings?\s+potentially\s+fixable")
+        .expect("literal pattern for re_eslint_fixable")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_ESLINT_SOURCE_LINE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\s*\d+\s*\|").expect("literal pattern for re_eslint_source_line")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_ESLINT_CARET: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*\^+\s*$").expect("literal pattern for re_eslint_caret"));
+
 use std::collections::HashMap;
 
 fn looks_like_eslint_output(output: &str) -> bool {
     output.contains("error") || output.contains("warning") || output.contains("problems")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -14,13 +60,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_eslint_output(trimmed) {
         return None;
     }
-
-    let re_eslint_problem = Regex::new(r"^\s*(\d+):(\d+)\s+(error|warning)\s+(.+?)\s{2,}(\S+)\s*$").ok()?;
-    let re_eslint_file_header = Regex::new(r"^(\S.*\.\w+)\s*$").ok()?;
-    let re_eslint_summary = Regex::new(r"(\d+)\s+problems?\s+\((\d+)\s+errors?,\s*(\d+)\s+warnings?\)").ok()?;
-    let re_eslint_fixable = Regex::new(r"(\d+)\s+errors?\s+and\s+(\d+)\s+warnings?\s+potentially\s+fixable").ok()?;
-    let re_eslint_source_line = Regex::new(r"^\s*\d+\s*\|").ok()?;
-    let re_eslint_caret = Regex::new(r"^\s*\^+\s*$").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -47,23 +86,23 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Skip source code snippets and carets
-        if re_eslint_source_line.is_match(line) || re_eslint_caret.is_match(trimmed) {
+        if RE_ESLINT_SOURCE_LINE.is_match(line) || RE_ESLINT_CARET.is_match(trimmed) {
             continue;
         }
 
         // Check for fixable message
-        if re_eslint_fixable.is_match(trimmed) {
+        if RE_ESLINT_FIXABLE.is_match(trimmed) {
             fixable_msg = trimmed.to_string();
             continue;
         }
 
         // Skip summary line
-        if re_eslint_summary.is_match(trimmed) {
+        if RE_ESLINT_SUMMARY.is_match(trimmed) {
             continue;
         }
 
         // Problem line
-        if let Some(caps) = re_eslint_problem.captures(line) {
+        if let Some(caps) = RE_ESLINT_PROBLEM.captures(line) {
             let p = EslintProblem {
                 file: current_file.clone(),
                 line: caps[1].to_string(),
@@ -81,7 +120,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // File header
-        if re_eslint_file_header.is_match(trimmed) {
+        if RE_ESLINT_FILE_HEADER.is_match(trimmed) {
             current_file = trimmed.to_string();
             continue;
         }
@@ -115,7 +154,12 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     out.push(String::new());
-    out.push(format!("{} problems ({} errors, {} warnings)", problems.len(), error_count, warn_count));
+    out.push(format!(
+        "{} problems ({} errors, {} warnings)",
+        problems.len(),
+        error_count,
+        warn_count
+    ));
 
     if !fixable_msg.is_empty() {
         out.push(fixable_msg);

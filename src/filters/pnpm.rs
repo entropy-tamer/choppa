@@ -1,10 +1,33 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_PNPM_PACKAGES: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^Packages:\s*\+(\d+)").expect("literal pattern for re_pnpm_packages")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_PNPM_WARN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^WARN|warn").expect("literal pattern for re_pnpm_warn"));
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_PNPM_ERR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^ERR|ERROR").expect("literal pattern for re_pnpm_err"));
 
 fn looks_like_pnpm_install_output(output: &str) -> bool {
-    output.contains("Packages:") || output.contains("Progress:") || output.contains("WARN") || output.contains("ERROR")
+    output.contains("Packages:")
+        || output.contains("Progress:")
+        || output.contains("WARN")
+        || output.contains("ERROR")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -13,10 +36,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_pnpm_install_output(trimmed) {
         return None;
     }
-
-    let re_pnpm_packages = Regex::new(r"(?i)^Packages:\s*\+(\d+)").ok()?;
-    let re_pnpm_warn = Regex::new(r"(?i)^WARN|warn").ok()?;
-    let re_pnpm_err = Regex::new(r"(?i)^ERR|ERROR").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -30,15 +49,15 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             continue;
         }
 
-        if let Some(caps) = re_pnpm_packages.captures(trimmed) {
+        if let Some(caps) = RE_PNPM_PACKAGES.captures(trimmed) {
             package_count = caps[1].to_string();
             continue;
         }
-        if re_pnpm_err.is_match(trimmed) {
+        if RE_PNPM_ERR.is_match(trimmed) {
             errors.push(trimmed.to_string());
             continue;
         }
-        if re_pnpm_warn.is_match(trimmed) {
+        if RE_PNPM_WARN.is_match(trimmed) {
             warnings += 1;
             continue;
         }

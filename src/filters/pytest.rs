@@ -1,4 +1,4 @@
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if output.is_empty() {
         return None;
@@ -9,7 +9,17 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    let summary = lines.iter().filter(|l| l.contains("PASSED") || l.contains("FAILED") || l.contains("ERROR") || l.contains("test result")).copied().collect::<Vec<_>>().join("\n");
+    let summary = lines
+        .iter()
+        .filter(|l| {
+            l.contains("PASSED")
+                || l.contains("FAILED")
+                || l.contains("ERROR")
+                || l.contains("test result")
+        })
+        .copied()
+        .collect::<Vec<_>>()
+        .join("\n");
     let hidden = lines.len() - summary.lines().count();
 
     Some(format!("{summary}\n... {hidden} test lines hidden ..."))

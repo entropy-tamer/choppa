@@ -1,10 +1,36 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RSPEC_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(\d+)\s+examples?,\s*(\d+)\s+failures?")
+        .expect("literal pattern for re_rspec_summary")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RSPEC_FINISHED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^Finished in\s+([\d.]+)\s+seconds?")
+        .expect("literal pattern for re_rspec_finished")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_RSPEC_FAILED_LINE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^rspec\s+(.+)").expect("literal pattern for re_rspec_failed_line")
+});
 
 fn looks_like_rspec_output(output: &str) -> bool {
-    output.contains("examples") || output.contains("Finished in") || output.contains("Failed examples")
+    output.contains("examples")
+        || output.contains("Finished in")
+        || output.contains("Failed examples")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -13,10 +39,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_rspec_output(trimmed) {
         return None;
     }
-
-    let re_rspec_summary = Regex::new(r"(\d+)\s+examples?,\s*(\d+)\s+failures?").ok()?;
-    let re_rspec_finished = Regex::new(r"(?i)^Finished in\s+([\d.]+)\s+seconds?").ok()?;
-    let re_rspec_failed_line = Regex::new(r"^rspec\s+(.+)").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -33,14 +55,14 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             continue;
         }
 
-        if in_failed_examples && re_rspec_failed_line.is_match(trimmed) {
+        if in_failed_examples && RE_RSPEC_FAILED_LINE.is_match(trimmed) {
             failed_examples.push(trimmed.to_string());
         }
 
-        if re_rspec_summary.is_match(trimmed) {
+        if RE_RSPEC_SUMMARY.is_match(trimmed) {
             summary_line = trimmed.to_string();
         }
-        if let Some(caps) = re_rspec_finished.captures(trimmed) {
+        if let Some(caps) = RE_RSPEC_FINISHED.captures(trimmed) {
             time_line = format!("{}s", &caps[1]);
         }
     }

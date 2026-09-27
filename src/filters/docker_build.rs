@@ -1,10 +1,64 @@
 use regex::Regex;
+use std::sync::LazyLock;
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_DOCKER_BUILD_STEP: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^step\s+(\d+)/(\d+)\s*:").expect("literal pattern for re_docker_build_step")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_DOCKER_BUILT_ID: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^successfully built\s+(.+)").expect("literal pattern for re_docker_built_id")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_DOCKER_TAGGED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^successfully tagged\s+(.+)").expect("literal pattern for re_docker_tagged")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_DOCKER_BUILD_WARN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)(warning|error|failed|denied|unauthorized)")
+        .expect("literal pattern for re_docker_build_warn")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_DOCKER_BUILDKIT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)#\d+\s+writing image\s+sha256:(\S+)")
+        .expect("literal pattern for re_docker_buildkit")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_BUILDKIT_STEP: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^#\d+\s+\[(\d+)/(\d+)\]").expect("literal pattern for re_buildkit_step")
+});
+
+/// Compiled once. `Regex::new` costs tens of microseconds; building these
+/// per call put a full automaton build inside every invocation, and for a
+/// filter reached from `auto_detect` that is every unrecognised command.
+static RE_BUILDKIT_NAMING: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)#\d+\s+naming to\s+(.+)").expect("literal pattern for re_buildkit_naming")
+});
 
 fn looks_like_docker_build_output(output: &str) -> bool {
-    output.contains("Step") || output.contains("Successfully built") || output.contains("writing image")
+    output.contains("Step")
+        || output.contains("Successfully built")
+        || output.contains("writing image")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -13,14 +67,6 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !looks_like_docker_build_output(trimmed) {
         return None;
     }
-
-    let re_docker_build_step = Regex::new(r"(?i)^step\s+(\d+)/(\d+)\s*:").ok()?;
-    let re_docker_built_id = Regex::new(r"(?i)^successfully built\s+(.+)").ok()?;
-    let re_docker_tagged = Regex::new(r"(?i)^successfully tagged\s+(.+)").ok()?;
-    let re_docker_build_warn = Regex::new(r"(?i)(warning|error|failed|denied|unauthorized)").ok()?;
-    let re_docker_buildkit = Regex::new(r"(?i)#\d+\s+writing image\s+sha256:(\S+)").ok()?;
-    let re_buildkit_step = Regex::new(r"^#\d+\s+\[(\d+)/(\d+)\]").ok()?;
-    let re_buildkit_naming = Regex::new(r"(?i)#\d+\s+naming to\s+(.+)").ok()?;
 
     let lines: Vec<&str> = trimmed.lines().collect();
 
@@ -34,7 +80,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         let trimmed = line.trim();
 
         // Classic docker build: Step N/M
-        if let Some(caps) = re_docker_build_step.captures(trimmed) {
+        if let Some(caps) = RE_DOCKER_BUILD_STEP.captures(trimmed) {
             let step = caps[1].parse::<i32>().unwrap_or(0);
             let total = caps[2].parse::<i32>().unwrap_or(0);
             if total > total_steps {
@@ -47,7 +93,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // BuildKit step: #5 [2/10]
-        if let Some(caps) = re_buildkit_step.captures(trimmed) {
+        if let Some(caps) = RE_BUILDKIT_STEP.captures(trimmed) {
             let step = caps[1].parse::<i32>().unwrap_or(0);
             let total = caps[2].parse::<i32>().unwrap_or(0);
             if total > total_steps {
@@ -60,32 +106,32 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Successfully built
-        if let Some(caps) = re_docker_built_id.captures(trimmed) {
+        if let Some(caps) = RE_DOCKER_BUILT_ID.captures(trimmed) {
             image_id = caps[1].trim().to_string();
             continue;
         }
 
         // Successfully tagged
-        if let Some(caps) = re_docker_tagged.captures(trimmed) {
+        if let Some(caps) = RE_DOCKER_TAGGED.captures(trimmed) {
             image_tag = caps[1].trim().to_string();
             continue;
         }
 
         // BuildKit: writing image
-        if let Some(caps) = re_docker_buildkit.captures(trimmed) {
+        if let Some(caps) = RE_DOCKER_BUILDKIT.captures(trimmed) {
             let id = &caps[1];
             image_id = if id.len() > 12 { &id[..12] } else { id }.to_string();
             continue;
         }
 
         // BuildKit: naming to
-        if let Some(caps) = re_buildkit_naming.captures(trimmed) {
+        if let Some(caps) = RE_BUILDKIT_NAMING.captures(trimmed) {
             image_tag = caps[1].trim().to_string();
             continue;
         }
 
         // Warnings/errors
-        if re_docker_build_warn.is_match(trimmed) {
+        if RE_DOCKER_BUILD_WARN.is_match(trimmed) {
             warnings.push(trimmed.to_string());
         }
     }

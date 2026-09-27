@@ -5,84 +5,19 @@ use std::sync::LazyLock;
 // ANSI
 // ============================================================================
 
-/// Length in bytes of the UTF-8 sequence starting with `first`.
-fn utf8_len(first: u8) -> usize {
-    match first {
-        0x00..=0x7F => 1,
-        0xC0..=0xDF => 2,
-        0xE0..=0xEF => 3,
-        0xF0..=0xF7 => 4,
-        _ => 1,
-    }
-}
-
-/// Strip ANSI escape sequences.
+/// The canonical escape-sequence stripper lives in [`crate::waste`] and is
+/// re-exported here so the vitest entry point keeps working unchanged.
 ///
-/// Vitest 5 is the reason this exists. It colourises *every* line, including the
-/// summary block, so a summary line is not `\s*Tests\s+` but
+/// Vitest 5 is why it exists at all. Vitest colourises *every* line, including
+/// the summary block, so a summary line is not `\s*Tests\s+` but
 /// `ESC[2m Tests ESC[22m ESC[1m...`. Every `^`-anchored pattern in this filter
-/// silently stops matching, so the filter degrades to "return the input
-/// unchanged" and every glyph survives into the tool result — which is what
-/// makes the agent's homoglyph detector fire on test output.
+/// silently stops matching, the filter degrades to "return the input unchanged",
+/// and every glyph survives into the tool result — which is what makes the
+/// agent's homoglyph detector fire on its own test output.
 ///
-/// The parser handles the three forms that appear in practice: CSI
-/// (`ESC [ ... final`), OSC (`ESC ] ... BEL` or `ESC ] ... ESC \`), and
-/// two-byte escapes.
-pub fn strip_ansi(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let mut out = String::with_capacity(s.len());
-    let mut i = 0;
-
-    while i < bytes.len() {
-        if bytes[i] != 0x1b {
-            let end = (i + utf8_len(bytes[i])).min(bytes.len());
-            out.push_str(&s[i..end]);
-            i = end;
-            continue;
-        }
-
-        i += 1; // consume ESC
-        if i >= bytes.len() {
-            break;
-        }
-
-        match bytes[i] {
-            b'[' => {
-                i += 1; // consume '['
-                // Parameter bytes, then intermediate bytes, then a final byte.
-                while i < bytes.len() && (0x30..=0x3F).contains(&bytes[i]) {
-                    i += 1;
-                }
-                while i < bytes.len() && (0x20..=0x2F).contains(&bytes[i]) {
-                    i += 1;
-                }
-                if i < bytes.len() {
-                    i += 1; // final byte
-                }
-            }
-            b']' => {
-                i += 1; // consume ']'
-                while i < bytes.len() {
-                    if bytes[i] == 0x07 {
-                        i += 1;
-                        break;
-                    }
-                    if bytes[i] == 0x1b && i + 1 < bytes.len() && bytes[i + 1] == b'\\' {
-                        i += 2;
-                        break;
-                    }
-                    i += 1;
-                }
-            }
-            // A two-byte escape consumes its second byte when that byte is a
-            // valid intermediate; anything else is left for the next iteration.
-            b if (0x20..=0x2F).contains(&b) => i += 1,
-            _ => {}
-        }
-    }
-
-    out
-}
+/// Having two strippers in one crate is how a filter ends up one `ESC[2K` away
+/// from eating its own output, so there is exactly one.
+pub use crate::waste::strip_ansi;
 
 // ============================================================================
 // Homoglyph normalisation
@@ -103,7 +38,6 @@ const HOMOGLYPH_MAP: [(&str, &str); 25] = [
     ("\u{27AA}", ">"), // BLACK RIGHTWARDS HEAD ARROW
     ("\u{27AB}", ">"), // HEAVY ROUNDY-ENDED RIGHTWARDS ARROW
     ("\u{FE64}", ">"), // SMALL RIGHT-SABING BULLET (compat form)
-
     // Vitest 5 result markers. The multiplication sign and the down arrow are
     // the load-bearing additions: without them a failing run has no marker the
     // fail pattern can see, and a skipped test is indistinguishable from noise.
@@ -117,17 +51,16 @@ const HOMOGLYPH_MAP: [(&str, &str); 25] = [
     ("\u{274C}", "x"), // CROSS MARK
     ("\u{26D4}", "x"), // BLACK CROSS
     ("\u{2193}", "-"), // DOWNWARDS ARROW - Vitest 5 skipped marker
-
     // Separators. Vitest 5 draws its rules with U+250F, not the U+2500 that
     // older versions used, so a map covering only the light rule misses it.
-    ("\u{2500}", "-"), // BOX DRAWINGS LIGHT HORIZONTAL
-    ("\u{2501}", "-"), // BOX DRAWINGS HEAVY HORIZONTAL
-    ("\u{250F}", "-"), // BOX DRAWINGS LIGHT DOWN AND RIGHT
-    ("\u{23AF}", "-"), // HORIZONTAL LINE EXTENSION
-    ("\u{2393}", "-"), // TOP TORTOISE SHELL LINE
+    ("\u{2500}", "-"),   // BOX DRAWINGS LIGHT HORIZONTAL
+    ("\u{2501}", "-"),   // BOX DRAWINGS HEAVY HORIZONTAL
+    ("\u{250F}", "-"),   // BOX DRAWINGS LIGHT DOWN AND RIGHT
+    ("\u{23AF}", "-"),   // HORIZONTAL LINE EXTENSION
+    ("\u{2393}", "-"),   // TOP TORTOISE SHELL LINE
     ("\u{2026}", "..."), // HORIZONTAL ELLIPSIS - Vitest 5 code-frame elision
-    ("\u{23F1}", ""),  // STOPWATCH
-    ("\u{23F2}", ""),  // FAST FORWARD
+    ("\u{23F1}", ""),    // STOPWATCH
+    ("\u{23F2}", ""),    // FAST FORWARD
 ];
 
 /// Replace box-drawing, arrow, geometric, dingbat and symbol characters with
@@ -184,7 +117,8 @@ pub fn strip_homoglyphs(s: &str) -> String {
 /// Vitest 5 prints `RUN  v5.0.1 <root>`; older versions printed the version
 /// alone. Accept either, and accept the summary words that every version has.
 static VITEST_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(v\d+\.\d+\.\d+|vitest|Test Files|\bTests\s+\d|Start at|Duration)").expect("vitest pattern")
+    Regex::new(r"(?i)(v\d+\.\d+\.\d+|vitest|Test Files|\bTests\s+\d|Start at|Duration)")
+        .expect("vitest pattern")
 });
 
 /// ` Test Files  1 passed (1)` in Vitest 5, `Test Files  1 passed` in older.

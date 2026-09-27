@@ -2,7 +2,7 @@ fn looks_like_git_log_output(output: &str) -> bool {
     output.contains("commit ") || output.lines().any(|line| line.starts_with("commit "))
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -15,8 +15,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let lines: Vec<&str> = trimmed.lines().collect();
 
     // Detect oneline format: no line starts with "commit "
-    let is_verbose = lines.iter().any(|line| line.starts_with("commit ") && line.len() >= 47);
-    
+    let is_verbose = lines
+        .iter()
+        .any(|line| line.starts_with("commit ") && line.len() >= 47);
+
     if !is_verbose {
         return Some(trimmed.to_string());
     }
@@ -37,14 +39,22 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         if line.starts_with("commit ") {
             // Flush previous entry
             if !current_hash.is_empty() {
-                let msg = msg_lines.iter().find(|ml| !ml.is_empty()).cloned().unwrap_or_else(|| "(no message)".to_string());
-                let short = if current_hash.len() > 7 { &current_hash[..7] } else { &current_hash };
+                let msg = msg_lines
+                    .iter()
+                    .find(|ml| !ml.is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| "(no message)".to_string());
+                let short = if current_hash.len() > 7 {
+                    &current_hash[..7]
+                } else {
+                    &current_hash
+                };
                 entries.push(Entry {
                     hash: short.to_string(),
                     message: msg,
                 });
             }
-            
+
             let parts: Vec<&str> = line.split_whitespace().collect();
             if parts.len() >= 2 {
                 current_hash = parts[1].to_string();
@@ -55,7 +65,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         if in_header {
-            if line.starts_with("Author:") || line.starts_with("Date:") || line.starts_with("Merge:") {
+            if line.starts_with("Author:")
+                || line.starts_with("Date:")
+                || line.starts_with("Merge:")
+            {
                 continue;
             }
             if line.is_empty() {
@@ -74,8 +87,16 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     // Flush last entry
     if !current_hash.is_empty() {
-        let msg = msg_lines.iter().find(|ml| !ml.is_empty()).cloned().unwrap_or_else(|| "(no message)".to_string());
-        let short = if current_hash.len() > 7 { &current_hash[..7] } else { &current_hash };
+        let msg = msg_lines
+            .iter()
+            .find(|ml| !ml.is_empty())
+            .cloned()
+            .unwrap_or_else(|| "(no message)".to_string());
+        let short = if current_hash.len() > 7 {
+            &current_hash[..7]
+        } else {
+            &current_hash
+        };
         entries.push(Entry {
             hash: short.to_string(),
             message: msg,

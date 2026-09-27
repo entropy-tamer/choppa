@@ -96,22 +96,37 @@ impl SanitizeReport {
     }
 }
 
-fn replace_with<F>(
-    text: &str,
+/// Apply one redaction pattern in place, rewriting only if it matches.
+///
+/// `Regex::replace_all` always produces a fresh `String`, so the obvious
+/// implementation of `sanitize_text` copied the entire payload ten times on
+/// every call — including the overwhelmingly common case where none of the ten
+/// patterns match, which is every build log, test run and `git` command anyone
+/// actually runs. On a 70 KB `git log` that is ~700 KB of copying to discover
+/// there was nothing to redact.
+///
+/// `is_match` scans without allocating, and the rewrite happens only when
+/// there is something to replace. The caller keeps one `String` for the whole
+/// chain, so a clean payload costs one copy instead of ten and a payload with
+/// one secret costs one copy plus the one rewrite that was actually needed.
+fn apply_in_place<F>(
+    text: &mut String,
     pattern: &Regex,
     kind: &str,
     report: &mut SanitizeReport,
     replacement: F,
-) -> String
-where
+) where
     F: Fn(&Captures<'_>) -> String,
 {
-    pattern
+    if !pattern.is_match(text) {
+        return;
+    }
+    *text = pattern
         .replace_all(text, |captures: &Captures<'_>| {
             report.record(kind);
             replacement(captures)
         })
-        .into_owned()
+        .into_owned();
 }
 
 #[must_use]
@@ -186,21 +201,29 @@ pub fn sanitize_text(text: &str) -> SanitizeResult {
     let mut report = SanitizeReport::default();
     let mut result = text.to_string();
 
-    result = replace_with(&result, &PRIVATE_KEY_RE, "private-key", &mut report, |_| {
-        "[REDACTED:private-key]".to_string()
-    });
-    result = replace_with(&result, &KNOWN_TOKEN_RE, "known-token", &mut report, |_| {
-        "[REDACTED:token]".to_string()
-    });
-    result = replace_with(
-        &result,
+    apply_in_place(
+        &mut result,
+        &PRIVATE_KEY_RE,
+        "private-key",
+        &mut report,
+        |_| "[REDACTED:private-key]".to_string(),
+    );
+    apply_in_place(
+        &mut result,
+        &KNOWN_TOKEN_RE,
+        "known-token",
+        &mut report,
+        |_| "[REDACTED:token]".to_string(),
+    );
+    apply_in_place(
+        &mut result,
         &BEARER_RE,
         "bearer-token",
         &mut report,
         |captures| format!("{}[REDACTED:token]", &captures[1]),
     );
-    result = replace_with(
-        &result,
+    apply_in_place(
+        &mut result,
         &QUOTED_ASSIGNMENT_RE,
         "credential-assignment",
         &mut report,
@@ -211,36 +234,36 @@ pub fn sanitize_text(text: &str) -> SanitizeResult {
             )
         },
     );
-    result = replace_with(
-        &result,
+    apply_in_place(
+        &mut result,
         &UNQUOTED_ASSIGNMENT_RE,
         "credential-assignment",
         &mut report,
         |captures| format!("{}[REDACTED:credential]", &captures[1]),
     );
-    result = replace_with(
-        &result,
+    apply_in_place(
+        &mut result,
         &JSON_ASSIGNMENT_RE,
         "json-credential",
         &mut report,
         |captures| format!("{}[REDACTED:credential]{}", &captures[1], &captures[3]),
     );
-    result = replace_with(
-        &result,
+    apply_in_place(
+        &mut result,
         &DEFAULT_SECRET_RE,
         "default-secret",
         &mut report,
         |captures| format!("{}[REDACTED:default]{}", &captures[1], &captures[2]),
     );
-    result = replace_with(
-        &result,
+    apply_in_place(
+        &mut result,
         &URL_CREDENTIALS_RE,
         "url-credentials",
         &mut report,
         |captures| format!("{}[REDACTED:credentials]@", &captures[1]),
     );
-    result = replace_with(
-        &result,
+    apply_in_place(
+        &mut result,
         &ENVIRONMENT_VALUE_RE,
         "environment-value",
         &mut report,

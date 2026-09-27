@@ -6,18 +6,23 @@ enum GitSection {
 }
 
 fn looks_like_git_status_output(output: &str) -> bool {
-    output.contains("Changes to be committed") || 
-    output.contains("Changes not staged for commit") ||
-    output.contains("Untracked files") ||
-    output.contains("On branch") ||
-    output.contains("modified:")
+    output.contains("Changes to be committed")
+        || output.contains("Changes not staged for commit")
+        || output.contains("Untracked files")
+        || output.contains("On branch")
+        || output.contains("modified:")
 }
 
 fn parse_status_file(line: &str) -> Option<String> {
     let prefixes = [
-        "new file:", "modified:", "deleted:", "renamed:", "copied:", "typechange:",
+        "new file:",
+        "modified:",
+        "deleted:",
+        "renamed:",
+        "copied:",
+        "typechange:",
     ];
-    
+
     for prefix in &prefixes {
         if line.starts_with(prefix) {
             let name = line.trim_start_matches(prefix).trim();
@@ -33,7 +38,7 @@ fn parse_status_file(line: &str) -> Option<String> {
     None
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -68,11 +73,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Skip hint lines and empty lines
-        if trimmed_line.starts_with("(use ") || trimmed_line.is_empty() ||
-           trimmed_line.starts_with("On branch") ||
-           trimmed_line.starts_with("Your branch") ||
-           trimmed_line.starts_with("no changes added") ||
-           trimmed_line.starts_with("nothing to commit") {
+        if trimmed_line.starts_with("(use ")
+            || trimmed_line.is_empty()
+            || trimmed_line.starts_with("On branch")
+            || trimmed_line.starts_with("Your branch")
+            || trimmed_line.starts_with("no changes added")
+            || trimmed_line.starts_with("nothing to commit")
+        {
             continue;
         }
 
@@ -106,13 +113,25 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let mut result = String::new();
 
     if !staged.is_empty() {
-        result.push_str(&format!("staged({}): {}\n", staged.len(), staged.join(", ")));
+        result.push_str(&format!(
+            "staged({}): {}\n",
+            staged.len(),
+            staged.join(", ")
+        ));
     }
     if !unstaged.is_empty() {
-        result.push_str(&format!("unstaged({}): {}\n", unstaged.len(), unstaged.join(", ")));
+        result.push_str(&format!(
+            "unstaged({}): {}\n",
+            unstaged.len(),
+            unstaged.join(", ")
+        ));
     }
     if !untracked.is_empty() {
-        result.push_str(&format!("untracked({}): {}\n", untracked.len(), untracked.join(", ")));
+        result.push_str(&format!(
+            "untracked({}): {}\n",
+            untracked.len(),
+            untracked.join(", ")
+        ));
     }
 
     Some(result.trim().to_string())
