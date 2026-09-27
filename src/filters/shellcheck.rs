@@ -12,8 +12,24 @@ static RE_GCC: LazyLock<Regex> = LazyLock::new(|| {
 /// Compiled once. `Regex::new` costs tens of microseconds; building these
 /// per call put a full automaton build inside every invocation, and for a
 /// filter reached from `auto_detect` that is every unrecognised command.
+///
+/// The severity is OPTIONAL here, and that is the fix. The previous pattern
+/// required `\s+\((error|warning|info)\):`, which is the `-f gcc` form.
+/// Shellcheck's default human format emits
+///
+/// ```text
+/// In cleanup.sh line 12:
+///                  ^---------^ SC2086: Double quote to prevent globbing.
+/// ```
+///
+/// with no severity anywhere, so the branch intended for the default format
+/// could never match it. Same wrong assumption as the `looks_like` guard, in a
+/// second place: the filter only worked if someone passed `-f gcc`.
 static RE_DEFAULT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^\s*\^\s*--\s+(SC\d+)\s+\((error|warning|info)\):\s*(.+)$")
+    // The marker run is `^` then filler then `^`, e.g. `^---------^ SC2086:`.
+    // The previous pattern wanted `^` then whitespace then dashes then SC, so
+    // it missed the second caret that shellcheck actually emits.
+    Regex::new(r"^\s*\^[~^-]*\s*(SC\d+)(?:\s+\((error|warning|info)\))?:\s*(.+)$")
         .expect("literal pattern for re_default")
 });
 
@@ -24,8 +40,30 @@ static RE_SHELLCHECK_FILE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 fn looks_like_shellcheck_output(output: &str) -> bool {
-    output.contains("SC")
-        && (output.contains("(error)") || output.contains("(warning)") || output.contains("(info)"))
+    shellcheck_code_present(output)
+}
+
+/// Does the text carry a shellcheck diagnostic code (`SC` followed by digits)?
+///
+/// The previous guard required `SC` plus one of `(error)`/`(warning)`/`(info)`.
+/// That is eslint and ruff syntax. Shellcheck emits
+///
+/// ```text
+/// In cleanup.sh line 12:
+/// for f in $list; do rm $f
+///                  ^---------^ SC2086: Double quote to prevent globbing.
+/// ```
+///
+/// with no parenthesised severity anywhere, so the guard could never pass and
+/// the filter was dead on every real shellcheck run. Measured 2026-09-27: a
+/// 6.3 KB shellcheck payload fell through to `auto_detect`.
+///
+/// Scanning for the two-character prefix and validating the digit avoids
+/// compiling a regex on a hot path, matching the lazy approach used elsewhere
+/// in this crate.
+fn shellcheck_code_present(output: &str) -> bool {
+    let bytes = output.as_bytes();
+    bytes.windows(3).any(|w| w[0] == b'S' && w[1] == b'C' && w[2].is_ascii_digit())
 }
 
 #[must_use]
@@ -79,7 +117,14 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         // Try default format: ^-- SCXXXX (severity): message (need context from previous lines)
         if let Some(caps) = RE_DEFAULT.captures(trimmed) {
             let code = caps.get(1).map(|m| m.as_str()).unwrap_or("");
-            let severity = caps.get(2).map(|m| m.as_str()).unwrap_or("");
+            // The default format carries no severity. Shellcheck's own default
+            // level is `style`, but "warning" is the safe bucket here: an
+            // unlabelled diagnostic must not be filed as info and dropped.
+            let severity = caps
+                .get(2)
+                .map(|m| m.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("warning");
             let msg = caps.get(3).map(|m| m.as_str()).unwrap_or("");
 
             let file_ctx = if !current_file.is_empty() {

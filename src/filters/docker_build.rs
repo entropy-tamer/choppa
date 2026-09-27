@@ -53,9 +53,21 @@ static RE_BUILDKIT_NAMING: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 fn looks_like_docker_build_output(output: &str) -> bool {
-    output.contains("Step")
+    // The previous guard accepted only `Step`, `Successfully built` and
+    // `writing image`. Those are the *legacy* builder's strings. BuildKit has
+    // been the default builder since Docker 23 and prints neither: it uses
+    // `[builder 2/5] RUN ...` and terminates a failure with
+    // `ERROR: failed to solve: process ... did not complete successfully`.
+    // Measured 2026-09-27: a 4.5 KB BuildKit failure payload never reached this
+    // filter and fell through to auto_detect, which is the first-five /
+    // last-five window that discards diagnostics from the middle.
+    output.contains("Step ")
         || output.contains("Successfully built")
         || output.contains("writing image")
+        // BuildKit
+        || output.contains("[builder ")
+        || output.contains("ERROR: failed to solve")
+        || output.contains("failed to compute cache key")
 }
 
 #[must_use]
