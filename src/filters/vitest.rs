@@ -23,20 +23,20 @@ pub use crate::waste::strip_ansi;
 // Homoglyph normalisation
 // ============================================================================
 
-/// Vitest 5 glyphs, plus the shared marker table.
-///
-/// The named substitutions live in [`crate::waste::strip_status_glyphs`] so
-/// they apply to every payload, not just one that matched this filter. What
-/// stays here is the range sweep below, which is aggressive enough that it
-/// belongs only where the format is known.
-
 /// Replace box-drawing, arrow, geometric, dingbat and symbol characters with
 /// ASCII.
 ///
-/// A named map is a maintenance liability: it only covers glyphs somebody
-/// thought to list, and a new Vitest release ships new ones silently. These
-/// ranges are decorative-only, so no information is lost by flattening them.
-/// Whatever is left after this is text, and text is what the caller wants.
+/// Vitest 5 glyphs used to be a named table in this file. The named
+/// substitutions now live in [`crate::waste::strip_status_glyphs`] so they
+/// apply to every payload, not just one that matched this filter; what stays
+/// here is the range sweep, which is aggressive enough that it belongs only
+/// where the format is known.
+///
+/// The sweep exists because a named map is a maintenance liability: it only
+/// covers glyphs somebody thought to list, and a new Vitest release ships new
+/// ones silently. These ranges are decorative-only, so no information is lost
+/// by flattening them. Whatever is left after this is text, and text is what
+/// the caller wants.
 fn strip_remaining_symbols(s: &str) -> String {
     s.chars()
         .map(|c| {
