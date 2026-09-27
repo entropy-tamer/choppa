@@ -5,7 +5,19 @@ use std::sync::LazyLock;
 /// per call put a full automaton build inside every invocation, and for a
 /// filter reached from `auto_detect` that is every unrecognised command.
 static RE_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(\d+)/(\d+) Test #(\d+):\s*(.+?)\s+(Passed|Failed|Timeout|Not Run)")
+    // ctest marks a non-passing result by attaching asterisks to the keyword
+    // with NO separating space:
+    //
+    //     3/3 Test #3: test_gamma .................***Failed    0.05 sec
+    //     1/3 Test #1: test_alpha ...............   Passed    0.01 sec
+    //
+    // The previous pattern required `\s+` before the keyword, so it matched
+    // `Passed` and a bare `Failed` but never `***Failed`, `***Timeout` or
+    // `***Not Run` -- that is, it matched only the cases where nothing went
+    // wrong, and the failing test's name was dropped exactly when it mattered.
+    // Measured 2026-09-27: `ctest: 0 passed, 1 failed / 3 total ( 0.51s)` with
+    // no test name anywhere in the output.
+    Regex::new(r"(\d+)/(\d+) Test #(\d+):\s*(.+?)\s*(?:\*{3})?\s*(Passed|Failed|Timeout|Not Run)\b")
         .expect("literal pattern for re_summary")
 });
 
