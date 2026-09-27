@@ -1,0 +1,63 @@
+▶ loadBand
+  ✔ puts the requested anchors exactly where the campaign specified (18.822999ms)
+  ✔ handles the extremes (0.354421ms)
+  ✔ treats a non-finite ratio as calm rather than throwing (3.492282ms)
+  ✔ agrees with nextLoadBand when starting from calm (2.563551ms)
+✔ loadBand (35.141997ms)
+▶ nextLoadBand hysteresis
+  ✔ will not strobe on a value oscillating across an anchor (26.159702ms)
+  ✔ holds the critical band until the reading drops below the release anchor (0.383186ms)
+  ✔ jumps straight from calm to critical, skipping warm (0.761433ms)
+  ✔ returns to calm only below the warm release anchor (18.97042ms)
+  ✔ holds the current band on a non-finite reading (0.489842ms)
+  ✔ agrees with loadBand at the inclusive calm boundary from cold (24.219475ms)
+  ✔ converges on the stateless band for a steadily rising value (0.416803ms)
+  ✔ converges on the stateless band for a steadily falling value (0.19889ms)
+  ✔ has a real margin between enter and release, not zero (0.613323ms)
+✔ nextLoadBand hysteresis (93.487958ms)
+▶ band vocabulary
+  ✔ exposes exactly three bands in ascending severity (0.244677ms)
+✔ band vocabulary (0.436093ms)
+▶ partialLevel
+  ✔ clamps the index at the top of the scale (17.626874ms)
+  ✔ returns 0 when no steps are available or the input is not finite (15.676502ms)
+✔ partialLevel (49.985657ms)
+▶ SymbolSet.renderFill
+  ▶ block
+    ✔ always occupies exactly the requested number of cells (34.60089ms)
+    ✔ never loses a filled cell as the ratio rises (32.304333ms)
+    ✔ renders an empty track at zero and a full bar at one (0.456054ms)
+    ✔ treats non-finite and out-of-range ratios as empty or full (1.23278ms)
+    ✔ returns an empty string for zero or negative cells (4.469049ms)
+  ✔ block (85.138403ms)
+  ▶ shade
+    ✔ always occupies exactly the requested number of cells (3.613701ms)
+    ✔ never loses a filled cell as the ratio rises (2.911301ms)
+    ✔ renders an empty track at zero and a full bar at one (1.260849ms)
+    ✔ treats non-finite and out-of-range ratios as empty or full (0.241424ms)
+    ✔ returns an empty string for zero or negative cells (0.128479ms)
+  ✔ shade (8.909253ms)
+  ▶ ascii
+    ✔ always occupies exactly the requested number of cells (1.273765ms)
+    ✔ never loses a filled cell as the ratio rises (6.56502ms)
+    ✔ renders an empty track at zero and a full bar at one (0.161261ms)
+    ✔ treats non-finite and out-of-range ratios as empty or full (0.113845ms)
+    ✔ returns an empty string for zero or negative cells (0.108538ms)
+  ✔ ascii (8.655356ms)
+  ✔ keeps the ASCII fallback the same width as the block set (0.497611ms)
+  ✔ resolves a block partial when the ratio is not a whole multiple (3.156114ms)
+✔ SymbolSet.renderFill (113.917768ms)
+▶ symbolSetByName
+  ✔ resolves known names and falls back to block (2.13439ms)
+✔ symbolSetByName (2.361533ms)
+▶ RUNGS
+  ✔ provides eight ascending single-cell rungs (0.371182ms)
+✔ RUNGS (0.539087ms)
+ℹ tests 35
+ℹ suites 10
+ℹ pass 35
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1942.112029

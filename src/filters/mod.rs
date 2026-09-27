@@ -47,6 +47,7 @@ pub mod kubectl_describe;
 pub mod kubectl_get;
 pub mod log_pattern;
 pub mod mypy;
+pub mod node_test;
 pub mod npm_install;
 pub mod npm_list;
 pub mod npm_test;
@@ -242,8 +243,17 @@ fn apply_command_filter(
     if command_lower.contains("vitest") {
         return vitest::compress(output, is_stderr).map(|c| (c, "vitest".to_string()));
     }
-    if command_lower.contains("pytest") {
+        if command_lower.contains("pytest") {
         return pytest::compress(output, is_stderr).map(|c| (c, "pytest".to_string()));
+    }
+    // `node --test` is Node's built-in runner, and it is what `packages/tui`
+    // uses for its 44 test files. Matching on the program rather than a bare
+    // `contains("node")` matters: `has_program` splits compound commands, so
+    // `touch x && node --test` is routed here the same way a leading `node`
+    // is. A `contains` would also capture `node build.js` and hand arbitrary
+    // script output to a test-runner filter.
+    if has_program(&command_lower, "node") && command_lower.contains("--test") {
+        return node_test::compress(output, is_stderr).map(|c| (c, "node_test".to_string()));
     }
 
     if has_program(&command_lower, "npm") {
