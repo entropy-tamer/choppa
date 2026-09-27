@@ -214,6 +214,91 @@ pub fn strip_ansi(s: &str) -> String {
     out
 }
 
+/// Status and marker glyphs a tool prints instead of ASCII, and the ASCII that
+/// carries the same meaning.
+///
+/// This used to live inside the vitest filter, which meant it only ran when
+/// vitest matched *and* the payload cleared auto-detect's 20-line/500-byte
+/// floor. A three-line summary from any other tool reached the model with its
+/// glyphs intact, and the agent's homoglyph detector fired on output no test
+/// runner had produced.
+///
+/// Homoglyph normalisation is a safety property, not a compression
+/// optimisation, so it belongs on the same unconditional path as
+/// [`strip_ansi`]: applied in the compressor before dispatch, with no size
+/// gate and no dependency on which filter claims the text.
+///
+/// Only *markers* are listed. Letters that resemble ASCII -- Cyrillic a,
+/// Greek omicron -- are the real smuggling vector and are deliberately not
+/// touched, because blanking them would corrupt real text. What is listed are
+/// check marks, crosses, arrows and separators, which mean nothing as
+/// characters and everything as punctuation.
+///
+/// Box-drawing appears here only as explicit named rules. The wider range
+/// sweep stays in `filters::vitest`, where the format is known and flattening
+/// every symbol is justified; applying that globally would rewrite the borders
+/// of an ordinary `tree` listing.
+/// A slice, not a fixed-size array, so that adding a glyph does not mean
+/// also counting it correctly.
+const STATUS_GLYPHS: &[(&str, &str)] = &[
+    // Pointers.
+    ("\u{276F}", ">"),  // HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT
+    ("\u{27A4}", ">"),  // WHITE RIGHTWARDS ARROWHEAD
+    ("\u{27A5}", ">"),  // BLACK RIGHTWARDS ARROWHEAD
+    ("\u{27A8}", ">"),  // HEAVY ROUNDED RIGHTWARDS ARROWHEAD
+    ("\u{27AA}", ">"),  // BLACK RIGHTWARDS HEAD ARROW
+    ("\u{27AB}", ">"),  // HEAVY ROUNDY-ENDED RIGHTWARDS ARROW
+    ("\u{FE64}", ">"),  // SMALL REVERSED S-SABING BULLET
+    ("\u{2139}", "i"),  // INFORMATION SOURCE - a homoglyph for `i`, and node's
+                         // summary bullet
+    ("\u{25B6}", ">"),  // BLACK RIGHT-POINTING TRIANGLE - node's subtest marker
+    ("\u{25B8}", ">"),  // BLACK RIGHT-POINTING SMALL TRIANGLE
+    ("\u{2192}", "->"), // RIGHTWARDS ARROW
+    // Pass / fail / skip.
+    ("\u{2713}", "+"),  // CHECK MARK
+    ("\u{2714}", "+"),  // HEAVY CHECK MARK
+    ("\u{2705}", "+"),  // HEAVY WHITE CHECK MARK
+    ("\u{00D7}", "x"),  // MULTIPLICATION SIGN
+    ("\u{2717}", "x"),  // BALLOT X
+    ("\u{2715}", "x"),  // MULTIPLICATION X
+    ("\u{2716}", "x"),  // HEAVY MULTIPLICATION X
+    ("\u{2718}", "x"),  // HEAVY BALLOT X
+    ("\u{274C}", "x"),  // CROSS MARK
+    ("\u{26D4}", "x"),  // BLACK CROSS
+    ("\u{2A2F}", "x"),  // CROSSED CIRCLE
+    ("\u{2193}", "-"),  // DOWNWARDS ARROW - skip marker
+    ("\u{25CF}", "*"),  // BLACK CIRCLE
+    ("\u{25CB}", "o"),  // WHITE CIRCLE
+    // Separators and rules.
+    ("\u{2500}", "-"),   // BOX DRAWINGS LIGHT HORIZONTAL
+    ("\u{2501}", "-"),   // BOX DRAWINGS HEAVY HORIZONTAL
+    ("\u{250F}", "-"),   // BOX DRAWINGS LIGHT DOWN AND RIGHT
+    ("\u{23AF}", "-"),   // HORIZONTAL LINE EXTENSION
+    ("\u{2393}", "-"),   // TOP TORTOISE SHELL LINE
+    ("\u{2026}", "..."), // HORIZONTAL ELLIPSIS
+    ("\u{23F1}", ""),    // STOPWATCH
+    ("\u{23F2}", ""),    // FAST FORWARD
+    ("\u{00A0}", " "),   // NO-BREAK SPACE
+];
+
+/// Replace the marker glyphs in `STATUS_GLYPHS` with ASCII.
+///
+/// Leaves text otherwise untouched and is idempotent: every replacement is
+/// ASCII, so a second pass has nothing to do.
+#[must_use]
+pub fn strip_status_glyphs(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_string();
+    }
+    let mut out = s.to_string();
+    for (from, to) in STATUS_GLYPHS {
+        if out.contains(from) {
+            out = out.replace(from, to);
+        }
+    }
+    out
+}
+
 /// Classify every byte of `text`.
 ///
 /// Runs a single escape-aware pass so that the control/non-ASCII byte counts
@@ -335,8 +420,17 @@ fn scan_content(line: &str, start: usize, end: usize, m: &mut TextMetrics) {
             continue;
         }
 
-        if b[i] < 0x20 || b[i] == 0x7f {
-            m.control_bytes += 1;
+                if b[i] < 0x20 || b[i] == 0x7f {
+            // TAB is whitespace and is counted by the line scanner as part of
+            // the leading/trailing/interior runs. Counting it here as well
+            // double-counted it: `content_bytes`, computed as the remainder,
+            // silently absorbed the discrepancy so the buckets still closed and
+            // nothing looked wrong. Worse, `safe_now` includes `control_bytes`,
+            // so the auditor reported tabs as removable waste that
+            // `strip_safe` deliberately preserves.
+            if b[i] != b'\t' {
+                m.control_bytes += 1;
+            }
             i += 1;
             continue;
         }

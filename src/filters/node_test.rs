@@ -6,42 +6,10 @@ use std::sync::LazyLock;
 /// how a filter ends up one `ESC[2K` away from eating its own output.
 pub use crate::waste::strip_ansi;
 
-/// `packages/tui` runs its 44 test files with `node --test`, which resolves to
-/// Node's built-in test runner rather than Vitest. Its spec reporter decorates
-/// every line, and none of the decoration is ASCII:
-///
-/// ```text
-/// U+2714 HEAVY CHECK MARK                 the pass marker
-/// U+2716 HEAVY MULTIPLICATION X           the fail marker
-/// U+25B6 BLACK RIGHT-POINTING TRIANGLE    the subtest marker
-/// U+2139 INFORMATION SOURCE               the summary bullet, and a
-///                                         homoglyph for `i`
-/// ```
-///
-/// With no `node` entry in the dispatch table this fell through to
-/// `auto_detect`, which strips nothing, so a tui test run charged the agent
-/// ~43 homoglyph warnings for characters it never wrote. That is the same
-/// defect the Vitest chain fixed for Vitest, on the one runner in this repo
-/// nobody had looked at.
-///
-/// Mapped to ASCII explicitly rather than via a range fallback: these four are
-/// what the reporter emits, and a range fallback here would rewrite ordinary
-/// prose that happens to contain a check mark.
-const HOMOGLYPH_MAP: [(&str, &str); 4] = [
-    ("\u{2714}", "+"), // HEAVY CHECK MARK
-    ("\u{2716}", "x"), // HEAVY MULTIPLICATION X
-    ("\u{25B6}", ">"), // BLACK RIGHT-POINTING TRIANGLE
-    ("\u{2139}", "i"), // INFORMATION SOURCE
-];
+
 
 fn strip_homoglyphs(input: &str) -> String {
-    let mut out = input.to_string();
-    for (from, to) in HOMOGLYPH_MAP {
-        if out.contains(from) {
-            out = out.replace(from, to);
-        }
-    }
-    out
+    crate::waste::strip_status_glyphs(input)
 }
 
 /// Compiled once. `Regex::new` costs tens of microseconds; building these

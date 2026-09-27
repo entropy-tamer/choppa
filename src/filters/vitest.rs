@@ -23,45 +23,12 @@ pub use crate::waste::strip_ansi;
 // Homoglyph normalisation
 // ============================================================================
 
-/// Explicit (codepoint, ASCII) mappings.
+/// Vitest 5 glyphs, plus the shared marker table.
 ///
-/// These are the glyphs Vitest 5 actually emits. Vitest 5 is not the only
-/// change: the failure marker moved from a ballot X to U+00D7 MULTIPLICATION
-/// SIGN, and a skipped test gained a marker, neither of which older versions
-/// used. The range fallback below catches everything not named here.
-const HOMOGLYPH_MAP: [(&str, &str); 25] = [
-    // Vitest 5 file and location pointer.
-    ("\u{276F}", ">"), // HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT
-    ("\u{27A4}", ">"), // WHITE RIGHTWARDS ARROWHEAD
-    ("\u{27A5}", ">"), // BLACK RIGHTWARDS ARROWHEAD
-    ("\u{27A8}", ">"), // HEAVY ROUNDED RIGHTWARDS ARROWHEAD
-    ("\u{27AA}", ">"), // BLACK RIGHTWARDS HEAD ARROW
-    ("\u{27AB}", ">"), // HEAVY ROUNDY-ENDED RIGHTWARDS ARROW
-    ("\u{FE64}", ">"), // SMALL RIGHT-SABING BULLET (compat form)
-    // Vitest 5 result markers. The multiplication sign and the down arrow are
-    // the load-bearing additions: without them a failing run has no marker the
-    // fail pattern can see, and a skipped test is indistinguishable from noise.
-    ("\u{2713}", "+"), // CHECK MARK
-    ("\u{2714}", "+"), // HEAVY CHECK MARK
-    ("\u{2705}", "+"), // HEAVY WHITE CHECK MARK
-    ("\u{00D7}", "x"), // MULTIPLICATION SIGN - Vitest 5 failure marker
-    ("\u{2717}", "x"), // BALLOT X
-    ("\u{2715}", "x"), // MULTIPLICATION X
-    ("\u{2716}", "x"), // HEAVY MULTIPLICATION X
-    ("\u{274C}", "x"), // CROSS MARK
-    ("\u{26D4}", "x"), // BLACK CROSS
-    ("\u{2193}", "-"), // DOWNWARDS ARROW - Vitest 5 skipped marker
-    // Separators. Vitest 5 draws its rules with U+250F, not the U+2500 that
-    // older versions used, so a map covering only the light rule misses it.
-    ("\u{2500}", "-"),   // BOX DRAWINGS LIGHT HORIZONTAL
-    ("\u{2501}", "-"),   // BOX DRAWINGS HEAVY HORIZONTAL
-    ("\u{250F}", "-"),   // BOX DRAWINGS LIGHT DOWN AND RIGHT
-    ("\u{23AF}", "-"),   // HORIZONTAL LINE EXTENSION
-    ("\u{2393}", "-"),   // TOP TORTOISE SHELL LINE
-    ("\u{2026}", "..."), // HORIZONTAL ELLIPSIS - Vitest 5 code-frame elision
-    ("\u{23F1}", ""),    // STOPWATCH
-    ("\u{23F2}", ""),    // FAST FORWARD
-];
+/// The named substitutions live in [`crate::waste::strip_status_glyphs`] so
+/// they apply to every payload, not just one that matched this filter. What
+/// stays here is the range sweep below, which is aggressive enough that it
+/// belongs only where the format is known.
 
 /// Replace box-drawing, arrow, geometric, dingbat and symbol characters with
 /// ASCII.
@@ -101,13 +68,7 @@ fn strip_remaining_symbols(s: &str) -> String {
 /// range-based sweep for anything not named.
 pub fn strip_homoglyphs(s: &str) -> String {
     let without_ansi = strip_ansi(s);
-
-    let mut result = without_ansi;
-    for (homoglyph, replacement) in HOMOGLYPH_MAP.iter() {
-        result = result.replace(homoglyph, replacement);
-    }
-
-    strip_remaining_symbols(&result)
+    strip_remaining_symbols(&crate::waste::strip_status_glyphs(&without_ansi))
 }
 
 // ============================================================================

@@ -111,12 +111,19 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     let mut out = String::new();
     if !errors.is_empty() {
+        // The package list *is* the content of a broken install, so this is
+        // listed rather than summarised. A cap here is not a size decision: the
+        // auditor caught 7 of 18 `npm error missing:` lines being dropped,
+        // which is a silent loss of exactly the thing the command exists to
+        // report. Raised well above any plausible install, and the remainder
+        // is always counted so a cap can never be invisible.
+        const MAX_ERRORS: usize = 40;
         out.push_str(&format!("npm error ({}):\n", errors.len()));
-        for e in errors.iter().take(12) {
+        for e in errors.iter().take(MAX_ERRORS) {
             out.push_str(&format!("  {e}\n"));
         }
-        if errors.len() > 12 {
-            out.push_str(&format!("  ... {} more\n", errors.len() - 12));
+        if errors.len() > MAX_ERRORS {
+            out.push_str(&format!("  ... {} more (all of the same kind)\n", errors.len() - MAX_ERRORS));
         }
     }
     for dep in &top_level {

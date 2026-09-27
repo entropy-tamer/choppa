@@ -27,16 +27,39 @@ impl Compressor {
     /// Sanitize output without attempting command-specific compression.
     ///
     /// This is useful for streaming and for callers that need a safe result
-    /// even when compression is disabled for a command. The safe-waste strip is
-    /// applied here too, so a `raw: true` caller gets the same guarantees as a
-    /// compressed one: no credentials, no escapes, no trailing space.
+    /// even when compression is disabled for a command. The safe-waste strip and
+    /// the glyph normalisation are applied here too, so a `raw: true` caller
+    /// gets the same guarantees as a compressed one: no credentials, no
+    /// escapes, no trailing space, no marker glyphs.
     #[must_use]
     pub fn sanitize(&self, output: &str) -> redact::SanitizeResult {
         let result = redact::sanitize_text(output);
+        // Glyph normalisation is here, not in a filter, so that it cannot be
+        // skipped by a command that no filter claims or a payload below the
+        // size floor. The agent's homoglyph detector scans tool output; a
+        // three-line summary from an unknown tool used to arrive with its
+        // check marks and information bullets intact and trip it.
+        let text = crate::waste::strip_status_glyphs(&crate::waste::strip_safe(&result.text));
         redact::SanitizeResult {
-            text: crate::waste::strip_safe(&result.text),
+            text,
             report: result.report,
         }
+    }
+
+    /// The text filters are allowed to see.
+    ///
+    /// Deliberately *not* glyph-normalised. Several filters identify their
+    /// format by the characters it is drawn with -- npm_list matches the tree
+    /// prefixes, flux looks for pass and fail markers, yarn and poetry key off
+    /// their own symbols. Normalising before dispatch silently broke npm_list:
+    /// the dep list collapsed to nothing and the filter fell back to errors
+    /// only, which is exactly the class of loss the auditor exists to catch.
+    ///
+    /// Filters that need clean input to match on still get it, because a
+    /// filter that wants to see through colour or glyphs calls the stripper
+    /// itself; vitest and node_test both do.
+    fn filter_input(&self, output: &str) -> String {
+        crate::waste::strip_safe(&redact::sanitize_text(output).text)
     }
 
     fn result(
@@ -47,8 +70,13 @@ impl Compressor {
         filter_result: Option<(String, String)>,
         duration_ms: u64,
     ) -> Option<CompressionResult> {
-        let (compressed, filter_used) = match filter_result {
-            Some(result) => result,
+                let (compressed, filter_used) = match filter_result {
+            Some(result) => {
+                // A filter that produced text still owes the model clean
+                // glyphs: it may have copied a marker out of the input, or
+                // synthesised one from a pattern.
+                (crate::waste::strip_status_glyphs(&result.0), result.1)
+            }
             None if sanitized.report.count > 0 => (sanitized.text.clone(), "redact".to_string()),
             // A filter may decline because the output is too small to be worth
             // compressing — and the decline used to discard the sanitized text
@@ -96,17 +124,19 @@ impl Compressor {
         // Sanitize first: a filter must never see a credential, and a filter
         // that has already re-emitted the text cannot un-leak it.
         //
-        // `sanitize` also applies the safe-waste strip, so the filter sees text
-        // with no trailing whitespace, no CR, no ANSI escapes and no stray
-        // control bytes. It is format-blind — those carry no information in a
-        // non-TTY capture, and every filter that then does `line.trim()` was
-        // paying to skip over them anyway. Running it once here rather than in
-        // each filter is what keeps the guarantee total: a filter added
-        // tomorrow inherits it.
+        // `filter_input` is the safe-waste strip without the glyph
+        // normalisation, for the reason documented there. `sanitize` is the
+        // fully normalised form and is what reaches the model on any path a
+        // filter does not claim.
         let sanitized = self.sanitize(output);
         let command_config = self.config.get_command_config(command);
         let filter_result = if self.config.is_command_enabled(command) && command_config.enabled {
-            filters::compress(command, &sanitized.text, is_stderr, &command_config)
+            filters::compress(
+                command,
+                &self.filter_input(output),
+                is_stderr,
+                &command_config,
+            )
         } else {
             None
         };

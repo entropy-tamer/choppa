@@ -170,6 +170,84 @@ fn tiny_output_with_nothing_to_strip_still_declines() {
 }
 
 #[test]
+fn tabs_count_as_whitespace_exactly_once() {
+    // TAB was counted both by the line scanner, as part of the whitespace
+    // runs, and again by the content scanner as a C0 control. The buckets still
+    // closed -- `content_bytes` is a remainder, so the double count was
+    // absorbed silently -- but `safe_now` includes `control_bytes`, so the
+    // auditor reported tabs as removable waste that `strip_safe` preserves.
+    let m = waste::analyze("origin\tremote\tname\n");
+    assert_eq!(m.tabs_bytes, 2);
+    assert_eq!(m.interior_ws_bytes, 2);
+    assert_eq!(m.control_bytes, 0);
+    assert_eq!(m.safe_now(), 0, "tabs are alignment, not stray controls");
+    assert_eq!(m.classified(), m.total_bytes);
+}
+
+#[test]
+fn interior_tabs_are_not_stripped() {
+    // The counterpart: they are kept, so the metric must agree.
+    assert_eq!(waste::strip_safe("origin\tremote\n"), "origin\tremote\n");
+}
+
+#[test]
+fn marker_glyphs_are_normalised_even_when_nothing_compresses_the_output() {
+    // The failure this pins: normalisation lived inside the vitest and
+    // node_test filters, so it required a filter to claim the text *and* the
+    // payload to clear auto-detect's 20-line/500-byte floor. Three lines from
+    // an unrecognised tool went to the model with its glyphs intact and the
+    // agent's homoglyph detector fired on output no test runner produced.
+    let c = Compressor::default();
+    let raw = "\u{2139} tests 45\n\u{2139} pass 45\n\u{2139} fail 0\n";
+
+    let r = c
+        .compress("acme-report", raw, false)
+        .expect("sanitizing alone should produce a result");
+    assert_eq!(r.filter_used, "sanitize");
+    assert!(r.compressed.is_ascii(), "got {:?}", r.compressed);
+    assert!(!r.compressed.contains('\u{2139}'));
+}
+
+#[test]
+fn every_marker_class_is_normalised() {
+    let c = Compressor::default();
+    let raw = "\u{2714} pass\n\u{2717} fail\n\u{25B6} subtest\n\u{25B8} subtest\n\u{2193} skipped\n";
+    let r = c.compress("acme-report", raw, false).expect("result");
+    assert!(
+        r.compressed.is_ascii(),
+        "not ascii: {:?}",
+        r.compressed
+    );
+}
+
+#[test]
+fn letters_that_look_like_ascii_are_not_mangled() {
+    // The real smuggling vector is a Cyrillic a in an English word, and
+    // blanking it would corrupt legitimate text. The marker table deliberately
+    // covers only punctuation, and this pins that boundary.
+    let raw = "path: /home/user/\u{430}\u{440}\u{43A}\u{430}\u{44B}\n";
+    let c = Compressor::default();
+    // `sanitize` is the unconditional path. `compress` would decline here,
+    // which is correct -- nothing changed -- but it would say nothing about
+    // whether the Cyrillic had been rewritten on the way there.
+    let safe = c.sanitize(raw);
+    assert!(
+        safe.text.contains('\u{430}'),
+        "Cyrillic was rewritten: {:?}",
+        safe.text
+    );
+    assert!(!safe.text.contains("a"), "should not have transliterated");
+}
+
+#[test]
+fn strip_status_glyphs_is_idempotent_and_leaves_plain_text_alone() {
+    assert_eq!(waste::strip_status_glyphs("plain ascii"), "plain ascii");
+    let once = waste::strip_status_glyphs("\u{2714} ok");
+    assert_eq!(once, "+ ok");
+    assert_eq!(waste::strip_status_glyphs(&once), once);
+}
+
+#[test]
 fn a_compound_command_line_still_reaches_its_filter() {
     // `starts_with("cargo")` is false for this line, so the whole payload used
     // to fall through to auto_detect and lose every rustc warning in it.
