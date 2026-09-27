@@ -236,7 +236,19 @@ fn letters_that_look_like_ascii_are_not_mangled() {
         "Cyrillic was rewritten: {:?}",
         safe.text
     );
-    assert!(!safe.text.contains("a"), "should not have transliterated");
+    // "no transliteration" has to be counted, not substring-searched. The
+    // previous assertion was `!safe.text.contains("a")`, but the fixture's own
+    // prefix is `path: /home/user/`, which contains a literal `a` -- so it
+    // could never pass and was pinning nothing. Counting is also the property
+    // actually meant: sanitising must not change how many ASCII `a` the text
+    // has, whether it removes one or adds one.
+    let ascii_a_before = raw.matches('a').count();
+    let ascii_a_after = safe.text.matches('a').count();
+    assert_eq!(
+        ascii_a_after, ascii_a_before,
+        "ASCII 'a' count changed, which means a Cyrillic glyph was transliterated: {:?}",
+        safe.text
+    );
 }
 
 #[test]
