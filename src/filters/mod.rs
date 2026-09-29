@@ -1,3 +1,4 @@
+pub mod ansible;
 pub mod apt;
 pub mod argocd;
 pub mod auto_detect;
@@ -134,7 +135,7 @@ pub fn has_program(command_lower: &str, prefix: &str) -> bool {
 /// program.
 #[must_use]
 pub fn program_args(command_lower: &str, prefix: &str) -> Option<String> {
-        segments(command_lower)
+    segments(command_lower)
         .into_iter()
         .find(|seg| seg.first().is_some_and(|tok| program_name(tok) == prefix))
         .map(|seg| seg[1..].join(" "))
@@ -150,7 +151,8 @@ pub fn program_args(command_lower: &str, prefix: &str) -> Option<String> {
 /// reached the model uncompressed.
 #[must_use]
 pub fn has_subcommand(command_lower: &str, prefix: &str, sub: &str) -> bool {
-        program_args(command_lower, prefix).is_some_and(|args| first_positional(&args).as_deref() == Some(sub))
+    program_args(command_lower, prefix)
+        .is_some_and(|args| first_positional(&args).as_deref() == Some(sub))
 }
 
 /// Like [`has_subcommand`] but also matches the second positional.
@@ -184,7 +186,7 @@ fn positional_args(args: &str) -> impl Iterator<Item = String> + '_ {
                 expect_value = false;
                 return None;
             }
-                        if tok.starts_with('-') {
+            if tok.starts_with('-') {
                 if takes_value(tok, tok) {
                     expect_value = true;
                 }
@@ -211,8 +213,8 @@ fn program_name(token: &str) -> &str {
 /// every filter silently vanished for those calls.
 const WRAPPERS: &[&str] = &[
     "sudo", "doas", "time", "nohup", "nice", "ionice", "stdbuf", "timeout", "command", "exec",
-    "xargs", "unbuffer", "setsid", "script", "watch", "env", "builtin", "eval", "then", "do", "else",
-    "else", "fi", "!", "{",
+    "xargs", "unbuffer", "setsid", "script", "watch", "env", "builtin", "eval", "then", "do",
+    "else", "else", "fi", "!", "{",
 ];
 
 /// Split a command line into per-invocation token vectors.
@@ -282,9 +284,29 @@ fn strip_wrappers(tokens: &[String]) -> Option<usize> {
 /// a hijack risk, not a crash, and it is the same risk the whole-line
 /// `contains` check had.
 const VALUE_LONG_OPTS: &[&str] = &[
-    "--grep", "--tail", "--since", "--until", "--after", "--before", "--max", "--lines", "--filter",
-    "--output", "--name", "--context", "--user", "--group", "--chdir", "--config", "--format",
-    "--message", "--file", "--path", "--depth", "--limit", "--count",
+    "--grep",
+    "--tail",
+    "--since",
+    "--until",
+    "--after",
+    "--before",
+    "--max",
+    "--lines",
+    "--filter",
+    "--output",
+    "--name",
+    "--context",
+    "--user",
+    "--group",
+    "--chdir",
+    "--config",
+    "--format",
+    "--message",
+    "--file",
+    "--path",
+    "--depth",
+    "--limit",
+    "--count",
 ];
 
 /// Does `opt`, as an option of `wrapper`, consume the next token as a value?
@@ -452,7 +474,7 @@ fn apply_command_filter(
     if command_lower.contains("vitest") {
         return vitest::compress(output, is_stderr).map(|c| (c, "vitest".to_string()));
     }
-        if command_lower.contains("pytest") {
+    if command_lower.contains("pytest") {
         return pytest::compress(output, is_stderr).map(|c| (c, "pytest".to_string()));
     }
     // `node --test` is Node's built-in runner, and it is what `packages/tui`
@@ -466,7 +488,9 @@ fn apply_command_filter(
     }
 
     if has_program(&command_lower, "npm") {
-        if has_subcommand(&command_lower, "npm", "install") || has_subcommand(&command_lower, "npm", "i") {
+        if has_subcommand(&command_lower, "npm", "install")
+            || has_subcommand(&command_lower, "npm", "i")
+        {
             return npm_install::compress(output, is_stderr)
                 .map(|c| (c, "npm_install".to_string()));
         }
@@ -474,7 +498,9 @@ fn apply_command_filter(
         // nobody types. Matching only the alias meant a real dependency-tree
         // error — `npm error code ELSPROBLEMS` — fell through to auto_detect
         // and was truncated away by the generic first/last window.
-        if has_subcommand(&command_lower, "npm", "list") || has_subcommand(&command_lower, "npm", "ls") {
+        if has_subcommand(&command_lower, "npm", "list")
+            || has_subcommand(&command_lower, "npm", "ls")
+        {
             return npm_list::compress(output, is_stderr).map(|c| (c, "npm_list".to_string()));
         }
         if has_subcommand(&command_lower, "npm", "test") {
@@ -543,6 +569,20 @@ fn apply_command_filter(
         return terraform::compress(output, is_stderr).map(|c| (c, "terraform".to_string()));
     }
 
+    // ansible. `has_program` compares the *whole* program token, so
+    // `ansible-playbook` needs its own arm -- matching on "ansible" alone
+    // would not reach it, and the alternative (`contains("ansible")`) is the
+    // bare-substring dispatch the 2026-09-26 audit already caught once.
+    if has_program(&command_lower, "ansible")
+        || has_program(&command_lower, "ansible-playbook")
+        || has_program(&command_lower, "ansible-galaxy")
+        || has_program(&command_lower, "ansible-vault")
+        || has_program(&command_lower, "ansible-lint")
+        || has_program(&command_lower, "molecule")
+    {
+        return ansible::compress(output, is_stderr).map(|c| (c, "ansible".to_string()));
+    }
+
     if has_program(&command_lower, "rspec") {
         return rspec::compress(output, is_stderr).map(|c| (c, "rspec".to_string()));
     }
@@ -606,7 +646,9 @@ fn apply_command_filter(
         return apt::compress(output, is_stderr).map(|c| (c, "apt".to_string()));
     }
     if has_program(&command_lower, "aws") {
-        if has_subcommand_deep(&command_lower, "aws", "s3") && has_subcommand_deep(&command_lower, "aws", "ls") {
+        if has_subcommand_deep(&command_lower, "aws", "s3")
+            && has_subcommand_deep(&command_lower, "aws", "ls")
+        {
             return aws::compress_s3_ls(output, is_stderr).map(|c| (c, "aws_s3_ls".to_string()));
         }
         if has_subcommand_deep(&command_lower, "aws", "ec2")

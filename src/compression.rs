@@ -61,7 +61,6 @@ impl Compressor {
     fn filter_input(&self, output: &str) -> String {
         crate::waste::strip_safe(&redact::sanitize_text(output).text)
     }
-
     fn result(
         &self,
         command: &str,
@@ -70,7 +69,7 @@ impl Compressor {
         filter_result: Option<(String, String)>,
         duration_ms: u64,
     ) -> Option<CompressionResult> {
-                let (compressed, filter_used) = match filter_result {
+        let (compressed, filter_used) = match filter_result {
             Some(result) => {
                 // A filter that produced text still owes the model clean
                 // glyphs: it may have copied a marker out of the input, or
@@ -130,16 +129,32 @@ impl Compressor {
         // filter does not claim.
         let sanitized = self.sanitize(output);
         let command_config = self.config.get_command_config(command);
-        let filter_result = if self.config.is_command_enabled(command) && command_config.enabled {
-            filters::compress(
-                command,
-                &self.filter_input(output),
-                is_stderr,
-                &command_config,
-            )
+        let filter_input = self.filter_input(output);
+        let mut filter_result = if self.config.is_command_enabled(command) && command_config.enabled
+        {
+            filters::compress(command, &filter_input, is_stderr, &command_config)
         } else {
             None
         };
+
+        // Per-filter kill switch, applied where the filter's name is finally
+        // known -- inside `filters::compress` the name is only a return value,
+        // and the global `Config` does not reach that layer.
+        //
+        // Disabling a filter falls the payload through to `auto_detect` rather
+        // than to raw output. "Turn the ansible filter off" should mean "give
+        // me generic compaction of my ansible output", not "stop compressing
+        // this command entirely" -- the latter is what `disabled_commands`
+        // already does, and having one control silently mean the other is the
+        // kind of surprise a toggle exists to avoid.
+        if let Some((_, name)) = &filter_result {
+            if !self.config.is_filter_enabled(name) {
+                filter_result = crate::filters::auto_detect::compress(&filter_input, is_stderr)
+                    .filter(|c| !c.is_empty())
+                    .map(|c| (c, "auto_detect".to_string()));
+            }
+        }
+
         let duration = start.elapsed();
         let duration_ms = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
         self.result(command, output, &sanitized, filter_result, duration_ms)
