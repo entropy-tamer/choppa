@@ -425,6 +425,151 @@ fn sanitize_strips_the_banner_but_never_returns_nothing() {
     assert!(!only.trim().is_empty(), "sanitize returned an empty string");
 }
 
+// --- The `minimal` callback, which is what real deployments actually print --
+
+/// Real capture, 2026-09-29: `ansible-playbook playbooks/deploy-work-pool.yml
+/// -v` under `~/ansible/ansible.cfg`, whose `stdout_callback = minimal` emits
+/// none of the default callback's banners and no `PLAY RECAP`.
+///
+/// Trimmed to the shapes, not invented. A fixture written from imagination
+/// would have the default callback's `PLAY [...]`/`TASK [...]` headers in it
+/// and the filter would appear to work.
+const MINIMAL_OK: &str = "\
+[WARNING]: You are running the development version of Ansible. You should only run Ansible from \"devel\" if you are modifying the Ansible engine, or trying out features under development. This is a rapidly changing source of code and can become unstable at any point.
+
+Using /home/kade/ansible/ansible.cfg as config file
+otter_den | SUCCESS | rc=0 >>
+1001
+otter_den | SUCCESS => {
+    \"ansible_facts\": {
+        \"work_pool_uid\": \"1001\"
+    },
+    \"changed\": false
+}
+otter_den | SUCCESS | rc=0 >>
+HEAD=535a0fe2336b3c31a23957e5c1f3217dade918bb
+MOVED=no
+otter_den | SKIPPED
+otter_den | SUCCESS => {
+    \"mode\": \"0755\",
+    \"path\": \"/home/kade/.local/bin\"
+}
+";
+
+/// The failing half of the same real run -- an assert with a deliberately
+/// wrong socket path. Note `FAILED!` with the exclamation mark: that is what
+/// the callback prints, and a filter matching only the bare word declines
+/// every failure in a real deployment.
+const MINIMAL_FAIL: &str = "\
+otter_den | SUCCESS | rc=0 >>
+1001
+otter_den | SKIPPED
+otter_den | FAILED! => {
+    \"assertion\": \"work_pool_socket_path == \\\"%t/work-pool/work-pool.sock\\\"\",
+    \"changed\": false,
+    \"evaluated_to\": false,
+    \"msg\": \"The unit would bind /nonexistent/work-pool.sock but the harness resolves $XDG_RUNTIME_DIR/work-pool/work-pool.sock.\"
+}
+";
+
+/// The regression: the filter declined a real 37 KB deployment because
+/// `~/ansible/ansible.cfg` sets `stdout_callback = minimal`, which prints
+/// neither the `PLAY`/`TASK` banners nor a `PLAY RECAP` the guard could key
+/// on. `auto_detect` took it and replaced 947 of 968 lines with an elision.
+#[test]
+fn it_fires_on_the_minimal_callback() {
+    for (name, payload) in [("ok", MINIMAL_OK), ("failed", MINIMAL_FAIL)] {
+        let result = compressed(
+            "ansible-playbook playbooks/deploy-work-pool.yml -v",
+            payload,
+        );
+        assert_eq!(result.filter_used, "ansible", "declined the {name} capture");
+    }
+}
+
+/// The fixture must contain the hazard, or nothing above can fail.
+#[test]
+fn the_minimal_fixture_carries_no_default_callback_markers() {
+    // If either of these appeared, the filter could pass on the default
+    // callback's guard and the regression would be invisible.
+    assert!(
+        !MINIMAL_OK.contains("PLAY RECAP"),
+        "fixture is not minimal-callback shaped"
+    );
+    assert!(
+        !MINIMAL_OK.contains("PLAY ["),
+        "fixture is not minimal-callback shaped"
+    );
+    assert!(
+        !MINIMAL_OK.contains("TASK ["),
+        "fixture is not minimal-callback shaped"
+    );
+    assert!(MINIMAL_OK.contains("otter_den | SUCCESS => {"));
+    assert!(
+        MINIMAL_FAIL.contains("otter_den | FAILED! => {"),
+        "the ! is the shape"
+    );
+}
+
+/// The failure is the line that must never be lost, and it arrives with a
+/// JSON body. Both survive.
+#[test]
+fn a_minimal_callback_failure_survives_with_its_payload() {
+    let out = compressed("ansible-playbook play.yml -v", MINIMAL_FAIL).compressed;
+    assert!(out.contains("otter_den | FAILED!"), "{out}");
+    assert!(
+        out.contains("The unit would bind /nonexistent/work-pool.sock"),
+        "the failure message was dropped:\n{out}"
+    );
+    assert!(
+        out.contains("work_pool_socket_path =="),
+        "the assertion was dropped:\n{out}"
+    );
+}
+
+/// Successes are counted, and the command stdout that follows an `rc=` line
+/// is kept -- it is the only place a build script's output appears under this
+/// callback, since there is no recap to carry it.
+#[test]
+fn minimal_successes_are_counted_and_command_output_is_kept() {
+    let out = compressed("ansible-playbook play.yml -v", MINIMAL_OK).compressed;
+    assert!(out.contains("4 SUCCESS"), "successes not counted:\n{out}");
+    assert!(out.contains("HEAD=535a0fe"), "command stdout lost:\n{out}");
+    assert!(
+        out.contains("Using /home/kade/ansible/ansible.cfg"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("otter_den | SUCCESS"),
+        "status line survived:\n{out}"
+    );
+    assert!(
+        !out.contains("\"ansible_facts\""),
+        "result body leaked:\n{out}"
+    );
+    assert!(
+        !out.contains("development version of Ansible"),
+        "banner survived:\n{out}"
+    );
+}
+
+/// And it must actually shrink a realistic one. Measured against the input
+/// rather than against `auto_detect`: a small fixture can clear auto_detect's
+/// size floor, in which case the generic path is `sanitize` (the banner strip
+/// alone), and comparing against that would flatter the filter rather than
+/// measure it.
+#[test]
+fn the_minimal_capture_actually_shrinks() {
+    let result = compressed("ansible-playbook play.yml -v", MINIMAL_OK);
+    assert!(
+        result.compressed_size * 2 < result.original_size,
+        "{} B -> {} B, filter {}",
+        result.original_size,
+        result.compressed_size,
+        result.filter_used
+    );
+}
+
 // --- The toggle ------------------------------------------------------------
 
 /// The reason the toggle exists: turning the filter off gives the generic

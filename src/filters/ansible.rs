@@ -111,6 +111,67 @@ static RE_TASK: LazyLock<Regex> = LazyLock::new(|| {
 static RE_RECAP: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^PLAY RECAP \*+").expect("literal pattern for re_recap"));
 
+// ---------------------------------------------------------------------------
+// The `minimal` stdout callback -- what every real deployment on this host
+// actually prints.
+//
+// `~/ansible/ansible.cfg` sets `stdout_callback = minimal`, and that callback
+// emits none of the `PLAY [...]` / `TASK [...]` banners and **no `PLAY RECAP`
+// at all**. A filter written only against the default callback does not fire
+// on real deployments, which is the third instance of the shape the 2026-09-27
+// audit found in `shellcheck`, `cmake_build` and `docker_build`: a filter that
+// is never wrong, only never called. Measured on a real 37 KB verbose
+// deployment: the filter declined, `auto_detect` took the payload, and 947 of
+// 968 lines were replaced by "... 947 lines hidden ...".
+//
+// Two shapes, and the difference matters:
+//
+//   laptop | SUCCESS | rc=0 >>      -- a task that ran a command; the
+//                                      command's own stdout follows, unindented
+//   laptop | SUCCESS => {           -- a task that returned a result; an
+//    ...json...                      indented JSON body follows
+//   laptop | SKIPPED               -- bare status
+//
+// The `!` on `FAILED!` is real and is what the callback prints for a failure;
+// matching only the bare word silently declines every failure in a real
+// deployment, which is the one line that must never be missed.
+// ---------------------------------------------------------------------------
+
+static RE_MINIMAL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?P<host>\S+)\s\|\s(?P<status>SUCCESS|FAILED|CHANGED|SKIPPED|UNREACHABLE|OK)!?(?:\s\|\src=(?P<rc>\d+))?(?P<arrow>\s=>\s\{\s*)?(?: >>)?$")
+        .expect("literal pattern for re_minimal")
+});
+
+/// Statuses under the minimal callback that mean something went wrong.
+const MINIMAL_NOTABLE: &[&str] = &["FAILED", "UNREACHABLE"];
+
+/// Is this an ansible payload at all?
+///
+/// `PLAY RECAP` and the `PLAY [...] ***` header are unique to the default
+/// callback. The `TASK [...] ***` header is accepted on its own: it is
+/// specific enough in practice, and the cost of a false positive is bounded
+/// by the never-cut rule above, whereas the cost of a false negative is a
+/// banner that stays.
+///
+/// The minimal-callback forms are accepted too, for the same reason with a
+/// worse default: without them the filter never fires on a real deployment.
+fn looks_like_ansible(output: &str) -> bool {
+    if output.contains("PLAY RECAP")
+        || output.contains(DEVEL_WARNING)
+        || RE_MINIMAL.is_match(first_line(output))
+    {
+        return true;
+    }
+    output
+        .lines()
+        .any(|l| RE_PLAY.is_match(l) || RE_TASK.is_match(l) || RE_MINIMAL.is_match(l))
+}
+
+/// First non-blank line, so a leading devel banner cannot hide the marker.
+fn first_line(output: &str) -> &str {
+    output.lines().find(|l| !l.trim().is_empty()).unwrap_or("")
+}
+
 /// Status prefixes ansible prints as `<status>: [host]...`.
 ///
 /// `ok` is listed before the rest and matched with a `:` terminator rather
@@ -131,21 +192,25 @@ static STATUSES: &[&str] = &[
 /// payload and all.
 const NOTABLE: &[&str] = &["fatal", "failed", "unreachable"];
 
-/// Is this an ansible payload at all?
-///
-/// `PLAY RECAP` and the `PLAY [...] ***` header are unique to the default
-/// callback. The `TASK [...] ***` header is accepted on its own: it is
-/// specific enough in practice, and the cost of a false positive is bounded
-/// by the never-cut rule above, whereas the cost of a false negative is a
-/// banner that stays.
-fn looks_like_ansible(output: &str) -> bool {
-    if output.contains("PLAY RECAP") || output.contains(DEVEL_WARNING) {
-        return true;
-    }
-    output
-        .lines()
-        .any(|l| RE_PLAY.is_match(l) || RE_TASK.is_match(l))
+/// A status reported by the `minimal` callback, if this line is one.
+fn minimal_status_of(line: &str) -> Option<(&'static str, bool)> {
+    let caps = RE_MINIMAL.captures(line)?;
+    let raw = caps.name("status")?.as_str();
+    let status: &'static str = MINIMAL_STATUSES.iter().copied().find(|s| *s == raw)?;
+    let opens = caps.name("arrow").is_some();
+    Some((status, opens))
 }
+
+/// Interned so the count can be keyed on a `&'static str` like the default
+/// callback's statuses, so one tally can hold both dialects.
+static MINIMAL_STATUSES: &[&str] = &[
+    "SUCCESS",
+    "CHANGED",
+    "SKIPPED",
+    "FAILED",
+    "UNREACHABLE",
+    "OK",
+];
 
 /// The status this line reports, if it reports one.
 fn status_of(line: &str) -> Option<&'static str> {
@@ -190,6 +255,25 @@ enum Line {
 /// `=> {` and is untouched.
 fn opens_block(line: &str) -> bool {
     line.trim_end().ends_with("=> {")
+}
+
+/// Consume an indented `=> {` body and its closing brace.
+///
+/// Stops at the first line that is neither indented nor a lone `}`. Only the
+/// body is consumed -- the header line has already been classified, and under
+/// the minimal callback a notable header is pushed as a `Keep` first so the
+/// failure is never dropped.
+fn consume_block(all: &[&str], i: &mut usize) {
+    while let Some(next) = all.get(*i) {
+        if next.starts_with(' ') || next.starts_with('\t') {
+            *i += 1;
+        } else if next.trim_end() == "}" {
+            *i += 1;
+            break;
+        } else {
+            break;
+        }
+    }
 }
 
 #[must_use]
@@ -241,20 +325,28 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             classified.push(Line::Recap(line.to_string()));
             continue;
         }
+        // The `minimal` callback, checked before the default callback's
+        // `ok:`/`changed:` forms because its lines are a different shape and
+        // a real deployment here produces only these.
+        if let Some((status, opens)) = minimal_status_of(line) {
+            let notable = MINIMAL_NOTABLE.contains(&status);
+            // The body is consumed only for a *quiet* status. For `FAILED!` the
+            // JSON body is the message -- the assert, the assertion, the path --
+            // and dropping it leaves a bare "FAILED!" that says nothing, which
+            // is the one outcome worse than not compressing at all.
+            if opens && !notable {
+                consume_block(&all, &mut i);
+            }
+            if notable {
+                classified.push(Line::Keep(line.to_string()));
+            }
+            classified.push(Line::Status(status));
+            continue;
+        }
         if let Some(status) = status_of(line) {
-            if opens_block(line) {
-                // Consume the indented body and its closing brace. Stop at the
-                // first line that is neither indented nor a lone `}`.
-                while let Some(next) = all.get(i) {
-                    if next.starts_with(' ') || next.starts_with('\t') {
-                        i += 1;
-                    } else if next.trim_end() == "}" {
-                        i += 1;
-                        break;
-                    } else {
-                        break;
-                    }
-                }
+            let notable = NOTABLE.contains(&status);
+            if opens_block(line) && !notable {
+                consume_block(&all, &mut i);
             }
             // A `fatal:` / `failed:` / `unreachable:` line is BOTH kept
             // verbatim and counted. The `Status` entry carries the count; the
@@ -264,7 +356,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             // Dropping it here and reporting only `ok=2 changed=0` is the
             // `npm_list` failure: a compression ratio that looks great because
             // the error is in the discarded part.
-            if NOTABLE.contains(&status) {
+            if notable {
                 classified.push(Line::Keep(line.to_string()));
             }
             classified.push(Line::Status(status));
