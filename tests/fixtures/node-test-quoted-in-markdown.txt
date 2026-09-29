@@ -1,0 +1,35 @@
+# TUI test notes
+
+These are notes about the tui package's test suite, written after a session in
+which the compression filters were extended to cover `node --test`. The tui
+package does not use Vitest; its package.json sets `node --test test/*.test.ts`,
+so its output arrives through a different reporter.
+
+## Captured output
+
+The run at the time produced this, recorded here for comparison:
+
+```
++ diff-run-below-viewport-top 12ms
+x CONTROL: a single large jump is unchanged by the fix
++ CONTROL: a frame that does not scroll the viewport is unchanged
+i pass 38
+i fail 2
+i tests 40
+```
+
+Forty tests, thirty-eight passing, two failing. The two failures were both in
+the viewport suite and both were the same off-by-one in the scroll math.
+
+## Follow-up
+
+- Move the viewport assertions into their own file so a failure is easier to read
+- Add a case for a frame that lands exactly on the boundary row
+- Decide whether the control cases belong in the same suite at all, since they
+  exist to prove the fix is not over-broad rather than to test the feature
+
+## Notes on reading this file
+
+If a filter summarises this document it will report thirty-eight passing tests,
+which were passing a while ago and say nothing about the current state of the
+tree. That is the failure this fixture exists to pin.

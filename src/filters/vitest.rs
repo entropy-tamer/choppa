@@ -134,6 +134,56 @@ static VITEST_LOCATION: LazyLock<Regex> =
 static VITEST_START_AT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*Start at\s+.*$").expect("start at"));
 
+/// A skipped test: `- path/to/file.test.ts > suite > name`.
+static VITEST_SKIP_LINE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^\s*-\s+\S").expect("skip line"));
+
+/// Is this line one the filter either keeps or knowingly drops?
+///
+/// This mirrors the assembly below line for line. A line that is none of these
+/// is deleted without a decision, which is the deletion the coverage guard
+/// exists to catch — see [`crate::filters::coverage`].
+fn is_accounted_line(line: &str, in_failure: bool) -> bool {
+    // Inside a failure block the line is kept verbatim; that is the point of
+    // the block.
+    if in_failure {
+        return true;
+    }
+
+    VITEST_BANNER.is_match(line)
+        || VITEST_START_AT.is_match(line)
+        || VITEST_FAILED_HEADER.is_match(line)
+        || VITEST_BLOCK_RULE.is_match(line)
+        || VITEST_CODE_FRAME.is_match(line)
+        || VITEST_LOCATION.is_match(line)
+        || VITEST_FAIL_HEADER.is_match(line)
+        || VITEST_SUMMARY.is_match(line)
+        || VITEST_TESTS.is_match(line)
+        || VITEST_DURATION.is_match(line)
+        || VITEST_PASS_LINE.is_match(line)
+        || VITEST_FAIL_LINE.is_match(line)
+        || VITEST_SKIP_LINE.is_match(line)
+}
+
+/// Track whether the cursor is inside a failure block, using the same
+/// transitions the assembly loop applies.
+fn account_for() -> impl FnMut(&str) -> bool + use<> {
+    let mut in_failure = false;
+    move |line: &str| {
+        if VITEST_BLOCK_RULE.is_match(line) {
+            in_failure = false;
+        } else if VITEST_FAIL_HEADER.is_match(line) {
+            in_failure = true;
+        } else if VITEST_SUMMARY.is_match(line)
+            || VITEST_TESTS.is_match(line)
+            || VITEST_DURATION.is_match(line)
+        {
+            in_failure = false;
+        }
+        is_accounted_line(line, in_failure)
+    }
+}
+
 fn looks_like_vitest(output: &str) -> bool {
     let cleaned = strip_homoglyphs(output);
     VITEST_PATTERN.is_match(&cleaned)
@@ -163,6 +213,17 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     let lines: Vec<&str> = cleaned.lines().collect();
+
+    // Coverage guard. Everything below this point DELETES: the summary is
+    // extracted and every line that is not part of it is dropped. That is
+    // correct for a test run and destructive for a document that quotes one, so
+    // the payload has to be dominated by output this filter recognises before
+    // the deletion is allowed to happen. See `crate::filters::coverage` for the
+    // measured case: a 37 KB note reduced to 112 bytes that read
+    // `Tests: 11 passed (11)`.
+    if !crate::filters::coverage::may_summarise(&lines, account_for()) {
+        return None;
+    }
 
     // Short output: the summary is most of it, so hand back the clean text
     // rather than a restructured one. The banner and the wall-clock start time

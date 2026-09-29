@@ -11,6 +11,7 @@ pub mod cargo_clippy;
 pub mod cargo_test;
 pub mod cmake_build;
 pub mod composer;
+pub mod coverage;
 pub mod ctest;
 pub mod docker_build;
 pub mod docker_diff;

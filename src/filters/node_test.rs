@@ -32,6 +32,13 @@ static RE_SUMMARY_ITEM: LazyLock<Regex> = LazyLock::new(|| {
 static RE_TAP_FAIL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^not ok\s+\d+").expect("literal pattern for re_tap_fail"));
 
+/// A passing test in the spec reporter and in TAP. Dropped deliberately, so
+/// the coverage guard counts these as accounted rather than as deletions.
+static RE_SPEC_PASS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\s*\+\s").expect("literal pattern for re_spec_pass"));
+static RE_TAP_PASS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^ok\s+\d+").expect("literal pattern for re_tap_pass"));
+
 static RE_TAP_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^#\s+(tests|pass|fail|cancelled|skipped|todo)\s+(\S+)\s*$")
         .expect("literal pattern for re_tap_summary")
@@ -50,6 +57,37 @@ fn looks_like_node_test_output(output: &str) -> bool {
             .any(|l| RE_SPEC_FAIL.is_match(l) || RE_TAP_FAIL.is_match(l))
 }
 
+/// Is this line one the filter either keeps or knowingly drops?
+///
+/// A passing test line is dropped deliberately — that is the compression — so
+/// it counts as accounted. Anything else that is neither a failure line, a
+/// summary counter, nor part of a failure block is deleted without a decision.
+fn is_accounted_line(line: &str, in_failure_block: bool) -> bool {
+    if in_failure_block {
+        return true;
+    }
+    let t = line.trim();
+    RE_SPEC_FAIL.is_match(line)
+        || RE_TAP_FAIL.is_match(line)
+        || RE_SUMMARY_ITEM.is_match(t)
+        || RE_TAP_SUMMARY.is_match(t)
+        || RE_SPEC_PASS.is_match(line)
+        || RE_TAP_PASS.is_match(line)
+}
+
+/// Track the failure-block state with the same transitions the loop below uses.
+fn account_for() -> impl FnMut(&str) -> bool + use<> {
+    let mut in_failure_block = false;
+    move |line: &str| {
+        if RE_SPEC_FAIL.is_match(line) || RE_TAP_FAIL.is_match(line) {
+            in_failure_block = true;
+        } else if RE_SUMMARY_ITEM.is_match(line.trim()) || RE_TAP_SUMMARY.is_match(line.trim()) {
+            in_failure_block = false;
+        }
+        is_accounted_line(line, in_failure_block)
+    }
+}
+
 #[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
@@ -59,6 +97,17 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     let cleaned = strip_homoglyphs(&strip_ansi(trimmed));
     if !looks_like_node_test_output(&cleaned) {
+        return None;
+    }
+
+    // Coverage guard. The loop below keeps failures and summary counters and
+    // discards everything else, so a payload this filter does not actually
+    // understand would be silently reduced to whatever counters it happened to
+    // contain. `looks_like_node_test_output` above matches on bare substrings
+    // such as "tests ", which a document quoting a run satisfies; see
+    // `crate::filters::coverage`.
+    let lines: Vec<&str> = cleaned.lines().collect();
+    if !crate::filters::coverage::may_summarise(&lines, account_for()) {
         return None;
     }
 

@@ -1,0 +1,42 @@
+# Deployment runbook
+
+This document describes how to roll out the inference mesh across the spoke
+nodes. It is a note, not a test run, and nothing in it was produced by a test
+runner in this session.
+
+## Evidence from the live model
+
+When the compression chain was verified end to end, the model was asked to run a
+test file through the bash tool and quote the first line of the result. It
+replied with the following, and the note records it verbatim because it is the
+evidence:
+
+```
++ test/reveal.test.ts (11 tests) 10ms
+Test Files: 1 passed (1)
+Tests: 11 passed (11)
+Duration: 207ms (transform 68%, import 16%, tests 11%, worker 5%)
+```
+
+The session log showed zero homoglyph warnings and the daemon recorded the
+compress RPC, which was the assertion that mattered.
+
+## Action items
+
+- Alice to draft the migration plan for the spoke nodes
+- Bob to review the socket defaults on the hub
+- Carol to update the ansible role so the build trigger notices dependency bumps
+- Dave to confirm the disk situation on the production hub
+
+## Budget
+
+The quarter covers three engineers. Hardware spend is 41000 EUR, mostly the new
+inference nodes. Travel is capped at 2500 EUR for the on-site visit. Any request
+above that needs sign-off from the platform owner before the purchase order is
+raised, and the finance contact is copied on the thread.
+
+## Rollback
+
+If a rollout goes wrong, revert the pinned ref on the target, restart the
+daemon, and check the socket path. The rollback itself takes about twelve
+minutes on a warm node and longer on a cold one.

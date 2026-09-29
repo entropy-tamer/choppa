@@ -310,3 +310,84 @@ fn default_config_enables_the_command() {
     let config = Config::default();
     assert!(config.is_command_enabled("pnpm exec vitest run test/a.test.ts"));
 }
+
+// ---------------------------------------------------------------------------
+// Coverage guard: a document that QUOTES a test run is not a test run
+// ---------------------------------------------------------------------------
+//
+// Measured against the live daemon before the guard existed: this shape
+// reduced a 37,313-byte note to 112 bytes, and the 112 bytes read
+// `Tests: 11 passed (11)` — a statement about a run quoted inside the document
+// rather than one that had just happened. The filter returned a plausible
+// string and a filter name, so nothing downstream could tell.
+//
+// These assert the DECLINE, not the compression. A filter that declines has
+// cost a scan; one that fabricates has cost the agent its ground truth.
+
+#[test]
+fn declines_a_markdown_note_that_quotes_a_vitest_summary() {
+    let text = fixture("vitest-quoted-in-markdown.txt");
+
+    assert!(
+        compress(&text, false).is_none(),
+        "a prose document containing a quoted summary must not be summarised by \
+         the vitest filter"
+    );
+}
+
+#[test]
+fn the_quoted_summary_is_not_returned_as_the_result() {
+    let text = fixture("vitest-quoted-in-markdown.txt");
+
+    // Belt and braces against the specific failure: even if some future change
+    // makes compress() return something, it must not be the summary lifted out
+    // of the middle of the document.
+    if let Some(result) = compress(&text, false) {
+        assert!(
+            result.len() > 200,
+            "result is {} bytes, which is a summary rather than the document: {result}",
+            result.len()
+        );
+    }
+}
+
+#[test]
+fn declines_through_the_public_compressor_api() {
+    // The unit test above calls `compress` directly. This goes through the
+    // public API, because the dispatch table is a separate code path and a
+    // filter that is never dispatched is indistinguishable from a missing one
+    // while its unit tests stay green.
+    let text = fixture("vitest-quoted-in-markdown.txt");
+    let compressor = Compressor::new(Config::default());
+
+    let result = compressor.compress("cat notes.md", &text, false);
+
+    // Either it declines, or it returns something that still contains the
+    // document. What it must never do is return the extracted summary.
+    if let Some(r) = result {
+        assert!(
+            r.compressed.contains("Action items") || r.compressed.len() > 200,
+            "public API returned a {} byte summary of a document: {}",
+            r.compressed.len(),
+            r.compressed
+        );
+    }
+}
+
+#[test]
+fn a_real_vitest_run_still_compresses() {
+    // The guard must not cost the case it exists to protect. If this fails the
+    // threshold is too tight; if the fixture above fails it is too loose.
+    let text = fixture("vitest5-fail.txt");
+    let result = compress(&text, false).expect("a real vitest run still compresses");
+
+    assert!(result.contains("FAIL"), "failure survived: {result}");
+    assert!(result.len() < text.len(), "output got larger");
+}
+
+#[test]
+fn a_passing_run_still_compresses() {
+    let text = fixture("vitest5-pass.txt");
+    let result = compress(&text, false).expect("a real vitest pass still compresses");
+    assert!(!has_non_ascii(&result), "output is not ASCII: {result:?}");
+}

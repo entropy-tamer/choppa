@@ -217,3 +217,42 @@ fn a_plain_node_script_does_not_reach_the_node_test_filter() {
         "the node_test filter must not fire on a non-test script"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Coverage guard: a document that QUOTES a run is not a run
+// ---------------------------------------------------------------------------
+//
+// `looks_like_node_test_output` matches on bare substrings such as "tests " and
+// "pass ", so a note about the tui test suite satisfies it. Before the guard,
+// that note was reduced to its quoted counters, which read as a live result.
+
+#[test]
+fn declines_a_markdown_note_that_quotes_a_node_test_run() {
+    let text = fixture("node-test-quoted-in-markdown.txt");
+    assert!(
+        compress(&text, false).is_none(),
+        "a prose document containing a quoted run must not be summarised"
+    );
+}
+
+#[test]
+fn the_quoted_counters_are_not_returned_as_the_result() {
+    let text = fixture("node-test-quoted-in-markdown.txt");
+    if let Some(result) = compress(&text, false) {
+        assert!(
+            result.len() > 200,
+            "result is {} bytes, which is a summary rather than the document: {result}",
+            result.len()
+        );
+    }
+}
+
+#[test]
+fn a_real_node_test_run_still_compresses() {
+    // The guard must not cost the case it protects. Uses the existing fixture so
+    // a regression here points at the threshold rather than at new input.
+    let text = fixture("node-test-pass.txt");
+    let result = compress(&text, false).expect("a real run still compresses");
+    assert!(result.contains("pass"), "summary survived: {result}");
+    assert!(!has_non_ascii(&result), "output is not ASCII: {result:?}");
+}
