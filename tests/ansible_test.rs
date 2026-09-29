@@ -345,6 +345,86 @@ fn it_declines_non_ansible_output() {
     assert_eq!(ansible::compress("   \n\n  ", true), None);
 }
 
+// --- The banner off an ansible command -------------------------------------
+
+/// The case that motivated the filter: a build script's log carries the banner
+/// because the script ran ansible, and is later read back with `head`. That
+/// command line does not run ansible, so it never dispatches to the filter,
+/// and the noise the filter was written for would survive in exactly the place
+/// the user saw it.
+#[test]
+fn the_banner_is_stripped_from_a_non_ansible_command() {
+    let payload = "=== build start 2026-09-29T10:07:14+02:00 source=/home/kade/.cache/foxbox-pinned-src ===\n";
+    let result = compressed(
+        "head -2 /home/kade/work/build.log",
+        &format!("{BANNER}\n{payload}"),
+    );
+    assert!(
+        !result.compressed.contains("development version of Ansible"),
+        "{:?}",
+        result.compressed
+    );
+    assert!(
+        result.compressed.contains("build start"),
+        "the real line was lost"
+    );
+}
+
+/// One toggle governs both: turning the ansible filter off puts the banner
+/// back on a non-ansible command too. Half a toggle is a worse bug than none.
+#[test]
+fn the_toggle_also_governs_the_unclaimed_strip() {
+    let payload = format!("{BANNER}\nsome build output\n");
+    let config = Config {
+        disabled_filters: vec![ansible::FILTER_NAME.to_string()],
+        ..Config::default()
+    };
+    let sanitized = Compressor::new(config).sanitize(&payload);
+    assert!(
+        sanitized.text.contains("development version of Ansible"),
+        "the toggle did not restore the banner: {:?}",
+        sanitized.text
+    );
+    assert!(sanitized.text.contains("some build output"));
+}
+
+/// A payload that is nothing but the banner must not become an empty tool
+/// result. That is the `(no output)` bug, and it is worse than 266 redundant
+/// bytes.
+///
+/// Returning `None` here is the *correct* answer, not a failure: with nothing
+/// left to say there is nothing to compress, and `None` means the caller
+/// renders the raw payload. What must never happen is an empty result.
+#[test]
+fn a_banner_only_payload_does_not_become_empty() {
+    let compressor = Compressor::new(Config::default());
+    let only = format!("{BANNER}\n");
+    match compressor.compress("head -1 build.log", &only, true) {
+        Some(result) => assert!(
+            !result.compressed.trim().is_empty(),
+            "compressed to nothing: {:?}",
+            result.compressed
+        ),
+        None => assert!(
+            !compressor.sanitize(&only).text.trim().is_empty(),
+            "compress said None but sanitize lost the line too"
+        ),
+    }
+}
+
+/// And through `sanitize` directly, which is the path that reaches the model
+/// when no filter claims anything.
+#[test]
+fn sanitize_strips_the_banner_but_never_returns_nothing() {
+    let compressor = Compressor::new(Config::default());
+    let mixed = compressor.sanitize(&format!("{BANNER}\nreal line\n")).text;
+    assert!(!mixed.contains("development version of Ansible"), "{mixed}");
+    assert!(mixed.contains("real line"), "{mixed}");
+
+    let only = compressor.sanitize(&format!("{BANNER}\n")).text;
+    assert!(!only.trim().is_empty(), "sanitize returned an empty string");
+}
+
 // --- The toggle ------------------------------------------------------------
 
 /// The reason the toggle exists: turning the filter off gives the generic
@@ -394,28 +474,40 @@ fn is_filter_enabled_is_an_exact_name_match() {
 /// A disabled *command* still works, and is still a different control.
 /// The two switches do different things, and that is the point.
 ///
-/// `disabled_commands` turns compression off for the whole command line: the
-/// compressor returns `None` and the caller renders the raw payload.
-/// `disabled_filters` turns off one filter and leaves the generic path in
-/// place. A control that silently meant the other one is the kind of surprise
-/// a toggle exists to avoid.
+/// `disabled_commands` bypasses the **command filters**. It does not bypass
+/// the sanitize pass, which is where redaction and the no-information strips
+/// live — so a payload carrying the banner still comes back as
+/// `filter_used: "sanitize"` rather than as `None`. That is the safer
+/// direction and it predates the banner strip: the pass has always run for
+/// disabled commands, it just used to have nothing to do on clean text.
+///
+/// `disabled_filters` turns off one filter and leaves everything else in
+/// place, including the generic `auto_detect` path. A control that silently
+/// meant the other one is the kind of surprise a toggle exists to avoid.
 #[test]
 fn the_two_switches_are_independent() {
     let filter_only = Config {
-        disabled_filters: vec!["ansible".to_string()],
+        disabled_filters: vec![ansible::FILTER_NAME.to_string()],
         ..Config::default()
     };
-    assert!(
-        compress_with(filter_only, "ansible-playbook play.yml", FAILING_PLAY).is_some(),
-        "a disabled filter must not disable compression"
-    );
+    let via_filter = compress_with(filter_only, "ansible-playbook play.yml", FAILING_PLAY)
+        .expect("a disabled filter must not disable compression");
+    assert_eq!(via_filter.filter_used, "auto_detect");
 
     let command_off = Config {
         disabled_commands: vec!["ansible-playbook".to_string()],
         ..Config::default()
     };
-    assert!(
-        compress_with(command_off, "ansible-playbook play.yml", FAILING_PLAY).is_none(),
-        "a disabled command is not compressed at all"
-    );
+    let via_command = compress_with(
+        command_off.clone(),
+        "ansible-playbook play.yml",
+        FAILING_PLAY,
+    )
+    .expect("sanitize still runs for a disabled command");
+    assert_eq!(via_command.filter_used, "sanitize");
+    assert_ne!(via_command.filter_used, "ansible");
+
+    // And with a command that carries neither the banner nor anything else to
+    // strip, it really is off.
+    assert!(compress_with(command_off, "true", "clean text\n").is_none());
 }

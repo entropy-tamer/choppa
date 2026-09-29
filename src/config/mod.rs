@@ -41,6 +41,13 @@ pub struct Config {
     pub mode: CompressionMode,
     pub default_level: CompressionLevel,
     pub command_overrides: HashMap<String, CommandCompressionConfig>,
+    /// Command-line prefixes for which the **command filters** are skipped.
+    ///
+    /// Filters only. The sanitize pass still runs, so a payload with anything
+    /// to redact or strip still comes back under `filter_used: "sanitize"`.
+    /// That is deliberate and predates any banner stripping: redaction and the
+    /// escape-sequence pass are safety controls, and a formatting switch should
+    /// not be a way to turn them off.
     pub disabled_commands: Vec<String>,
     /// Filter names that must not run, matched against the name dispatch
     /// selected (`ansible`, `vitest`, `auto_detect`, ...).

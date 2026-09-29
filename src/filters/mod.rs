@@ -580,7 +580,7 @@ fn apply_command_filter(
         || has_program(&command_lower, "ansible-lint")
         || has_program(&command_lower, "molecule")
     {
-        return ansible::compress(output, is_stderr).map(|c| (c, "ansible".to_string()));
+        return ansible::compress(output, is_stderr).map(|c| (c, ansible::FILTER_NAME.to_string()));
     }
 
     if has_program(&command_lower, "rspec") {

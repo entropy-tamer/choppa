@@ -39,11 +39,60 @@ impl Compressor {
         // size floor. The agent's homoglyph detector scans tool output; a
         // three-line summary from an unknown tool used to arrive with its
         // check marks and information bullets intact and trip it.
-        let text = crate::waste::strip_status_glyphs(&crate::waste::strip_safe(&result.text));
+        let text = self.strip_known_banners(&crate::waste::strip_status_glyphs(
+            &crate::waste::strip_safe(&result.text),
+        ));
         redact::SanitizeResult {
             text,
             report: result.report,
         }
+    }
+
+    /// Remove the ansible devel-version banner from a payload no filter claimed.
+    ///
+    /// The banner is a fixed literal: 266 bytes, identical on every invocation
+    /// from a devel checkout, carrying nothing about the run that produced it.
+    /// It is also *transcribed* out of ansible runs into things that are not
+    /// ansible runs -- a container build script whose log is later read with
+    /// `head` is the case that motivated the filter, and that payload never
+    /// dispatches to `filters::ansible` because the command line does not run
+    /// ansible. Without this, the noise the filter was written for survives in
+    /// exactly the place the user saw it.
+    ///
+    /// It lives here rather than in `filters::auto_detect` because
+    /// `auto_detect` is the generic fallback and should not need to know what a
+    /// particular tool prints, and rather than in `waste::strip_safe` because
+    /// that function is deliberately format-blind -- its whole argument is that
+    /// it removes only what is removable without understanding the output.
+    /// This is a format-specific removal, so it lives in the layer that knows
+    /// the format, and it shares the filter's kill switch so one toggle
+    /// governs both.
+    ///
+    /// Returns the input unchanged if the result would be empty. A payload that
+    /// was *only* the banner is 266 bytes of nothing, and returning `""` from
+    /// here would hand the model an empty tool result -- the `(no output)` bug
+    /// in `archive/choppa-compression-bug.md`. Losing 266 redundant bytes is a
+    /// far better outcome than losing the line.
+    fn strip_known_banners(&self, text: &str) -> String {
+        use crate::filters::ansible;
+
+        if !self.config.is_filter_enabled(ansible::FILTER_NAME)
+            || !text.contains(ansible::DEVEL_WARNING)
+        {
+            return text.to_string();
+        }
+        let kept: Vec<&str> = text
+            .lines()
+            .filter(|line| !ansible::is_devel_banner(line))
+            .collect();
+        if kept.iter().all(|line| line.trim().is_empty()) {
+            return text.to_string();
+        }
+        let mut out = kept.join("\n");
+        if text.ends_with('\n') && !out.is_empty() {
+            out.push('\n');
+        }
+        out
     }
 
     /// The text filters are allowed to see.
@@ -59,7 +108,9 @@ impl Compressor {
     /// filter that wants to see through colour or glyphs calls the stripper
     /// itself; vitest and node_test both do.
     fn filter_input(&self, output: &str) -> String {
-        crate::waste::strip_safe(&redact::sanitize_text(output).text)
+        self.strip_known_banners(&crate::waste::strip_safe(
+            &redact::sanitize_text(output).text,
+        ))
     }
     fn result(
         &self,

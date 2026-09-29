@@ -74,6 +74,24 @@ use std::sync::LazyLock;
 /// checkout, so the two cannot drift apart silently.
 pub const DEVEL_WARNING: &str = "You are running the development version of Ansible";
 
+/// The name dispatch reports for this filter.
+///
+/// Also the name the per-filter kill switch uses, and the name that governs
+/// the banner strip on unclaimed payloads. They are deliberately the same
+/// switch: "turn off the ansible chop" should put the banner back everywhere
+/// it was going, not leave half of it removed.
+pub const FILTER_NAME: &str = "ansible";
+
+/// Is this line the devel-version banner?
+///
+/// The single definition, used both by this filter and by the compressor's
+/// unclaimed-payload strip. One predicate, so the two cannot disagree about
+/// which line is the banner.
+#[must_use]
+pub fn is_devel_banner(line: &str) -> bool {
+    RE_DEVEL.is_match(line)
+}
+
 static RE_DEVEL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^\[WARNING\]: You are running the development version of Ansible\.")
         .expect("literal pattern for re_devel")
@@ -197,7 +215,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             classified.push(Line::Blank);
             continue;
         }
-        if RE_DEVEL.is_match(line) {
+        if is_devel_banner(line) {
             banner_bytes += line.len() + 1;
             classified.push(Line::Banner);
             continue;
