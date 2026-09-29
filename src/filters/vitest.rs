@@ -214,21 +214,12 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     let lines: Vec<&str> = cleaned.lines().collect();
 
-    // Coverage guard. Everything below this point DELETES: the summary is
-    // extracted and every line that is not part of it is dropped. That is
-    // correct for a test run and destructive for a document that quotes one, so
-    // the payload has to be dominated by output this filter recognises before
-    // the deletion is allowed to happen. See `crate::filters::coverage` for the
-    // measured case: a 37 KB note reduced to 112 bytes that read
-    // `Tests: 11 passed (11)`.
-    if !crate::filters::coverage::may_summarise(&lines, account_for()) {
-        return None;
-    }
-
     // Short output: the summary is most of it, so hand back the clean text
     // rather than a restructured one. The banner and the wall-clock start time
     // are still dropped -- they are structural, and the banner carries a
     // version string that reads like content.
+    //
+    // The coverage guard sits *after* this branch deliberately; see below.
     if lines.len() <= 10 {
         let kept: Vec<&str> = lines
             .iter()
@@ -250,6 +241,30 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
         let out = out.trim().to_string();
         return if out.is_empty() { None } else { Some(out) };
+    }
+
+    // Coverage guard, placed here and not above the short-output branch on
+    // purpose.
+    //
+    // The invariant is that a *summarising* filter may only discard what it can
+    // account for. The branch above is not summarising: it returns every line it
+    // was given, minus the banner and the start time, both of which are
+    // structural. Running the guard there rejected payloads it was never going
+    // to damage -- a short run whose failure detail is not preceded by a `FAIL`
+    // header, and vitest's own `No test files found` error, whose six lines are
+    // a message and a filter/include/exclude triple with no summary to extract.
+    // Those then fell through to `auto_detect` and came back larger and less
+    // normalised, which is a small loss bought by a guard that was protecting
+    // nothing. Measured on the live daemon: 349 -> 168 became 349 -> 223, with
+    // `filter` reported as `sanitize` instead of `vitest`.
+    //
+    // Everything below this line DELETES: the summary is extracted and every
+    // line that is not part of it is dropped. That is correct for a test run
+    // and destructive for a document that quotes one. See
+    // `crate::filters::coverage` for the measured case -- a 37 KB note reduced
+    // to 112 bytes that read `Tests: 11 passed (11)`.
+    if !crate::filters::coverage::may_summarise(&lines, account_for()) {
+        return None;
     }
 
     // ---- summary ----------------------------------------------------------

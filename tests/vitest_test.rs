@@ -391,3 +391,91 @@ fn a_passing_run_still_compresses() {
     let result = compress(&text, false).expect("a real vitest pass still compresses");
     assert!(!has_non_ascii(&result), "output is not ASCII: {result:?}");
 }
+
+// ---------------------------------------------------------------------------
+// The guard must not reject the branch it does not protect
+// ---------------------------------------------------------------------------
+//
+// The coverage guard exists to stop the summarising path from deleting a
+// document. The short-output branch returns every line it is given, so gating it
+// buys nothing and costs normalisation. Placing the guard above both rejected
+// vitest's own "No test files found" error — six lines of message plus a
+// filter/include/exclude triple, with no summary to extract — which then fell
+// through to auto_detect at 349 -> 223 instead of the filter's 349 -> 168.
+//
+// This is the sibling of the fabrication test: the fixture has to contain the
+// case the guard must NOT reject, or a future tightening passes both tests
+// while breaking the filter it was meant to protect.
+
+#[test]
+fn a_short_vitest_error_is_still_handled_by_the_vitest_filter() {
+    let text = fixture("vitest-no-test-files.txt");
+    let result = compress(&text, false).expect(
+        "a short vitest error is not a summarisation problem and must not be \
+         declined by the coverage guard",
+    );
+    assert!(
+        result.contains("No test files found"),
+        "the error message must survive: {result}"
+    );
+    assert!(
+        !result.contains("RUN  v5.0.1"),
+        "the banner is structural and is dropped by the short branch: {result}"
+    );
+    assert!(!has_non_ascii(&result), "output is not ASCII: {result:?}");
+}
+
+#[test]
+fn a_short_document_still_goes_through_the_short_branch_whole() {
+    // A document short enough to take the short-output branch (<=10 lines) is
+    // not a fabrication risk: that branch returns every line it was given. So
+    // the guard must stay out of its way, and the content has to come back.
+    let doc = "\
+# Notes
+
+A short note.
+```
+Test Files: 1 passed (1)
+Tests: 11 passed (11)
+Duration: 207ms (transform 68%, import 16%, tests 11%, worker 5%)
+```
+
+Follow-up: review the socket defaults.
+";
+    let result = compress(doc, false).expect("short output is not gated");
+    assert!(
+        result.contains("Follow-up") && result.contains("socket defaults"),
+        "a short document must come back whole, got: {result}"
+    );
+}
+
+#[test]
+fn one_more_line_moves_the_document_under_the_guard() {
+    // The sibling of the test above, and the reason the guard sits where it
+    // does. One extra line tips the payload off the short branch and onto the
+    // summarising path, where the unaccounted prose becomes a majority and the
+    // filter has to decline rather than return only the quoted summary.
+    //
+    // An earlier draft of this test used an 11-line document and asserted it
+    // should come back whole. It returned None, and it was the test that was
+    // wrong: the guard was right, and the assertion was describing the bug the
+    // guard exists to prevent.
+    let doc = "\
+# Notes
+
+A short note.
+```
+Test Files: 1 passed (1)
+Tests: 11 passed (11)
+Duration: 207ms (transform 68%, import 16%, tests 11%, worker 5%)
+```
+
+Follow-up: review the socket defaults.
+And also revisit the ansible role.
+";
+    assert!(
+        compress(doc, false).is_none(),
+        "past the short branch the document is a summarisation payload and must \
+         be declined"
+    );
+}

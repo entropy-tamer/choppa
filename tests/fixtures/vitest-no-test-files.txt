@@ -1,0 +1,7 @@
+
+ RUN  v5.0.1 /home/kade/src/r/packages/coding-agent
+
+No test files found, exiting with code 1
+filter: test/suite/settings-manager.test.ts
+include: **/*.{test,spec}.?(c|m)[jt]s?(x)
+exclude:  **/node_modules/**, **/.git/**
