@@ -2,7 +2,7 @@ fn looks_like_kubectl_describe_output(output: &str) -> bool {
     output.contains("Name:") || output.contains("Namespace:") || output.contains("Labels:")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -111,7 +111,9 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             if is_top_level {
                 in_events = false;
             } else {
-                if trimmed.contains("----") || (trimmed.contains("Type") && trimmed.contains("Reason")) {
+                if trimmed.contains("----")
+                    || (trimmed.contains("Type") && trimmed.contains("Reason"))
+                {
                     // Skip header/separator lines
                 } else if trimmed.contains("Warning") {
                     event_warnings.push(trimmed.to_string());

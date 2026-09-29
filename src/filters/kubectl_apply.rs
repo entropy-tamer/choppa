@@ -1,8 +1,11 @@
 fn looks_like_kubectl_apply_output(output: &str) -> bool {
-    output.contains("created") || output.contains("configured") || output.contains("unchanged") || output.contains("deleted")
+    output.contains("created")
+        || output.contains("configured")
+        || output.contains("unchanged")
+        || output.contains("deleted")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -14,7 +17,8 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     let lines: Vec<&str> = output.lines().collect();
 
-    let mut groups: std::collections::HashMap<String, Vec<String>> = std::collections::HashMap::new();
+    let mut groups: std::collections::HashMap<String, Vec<String>> =
+        std::collections::HashMap::new();
     let mut warnings = Vec::new();
 
     for line in &lines {
@@ -29,7 +33,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         for action in &["created", "configured", "unchanged", "replaced", "deleted"] {
             if trimmed.ends_with(&format!(" {action}")) {
                 let resource = trimmed.trim_end_matches(&format!(" {action}"));
-                groups.entry(action.to_string()).or_default().push(resource.to_string());
+                groups
+                    .entry(action.to_string())
+                    .or_default()
+                    .push(resource.to_string());
                 break;
             }
         }
@@ -44,7 +51,12 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     for action in &["created", "configured", "replaced", "unchanged", "deleted"] {
         if let Some(resources) = groups.get(*action) {
             if !resources.is_empty() {
-                out.push(format!("{}({}): {}", action, resources.len(), resources.join(", ")));
+                out.push(format!(
+                    "{}({}): {}",
+                    action,
+                    resources.len(),
+                    resources.join(", ")
+                ));
             }
         }
     }

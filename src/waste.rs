@@ -242,33 +242,33 @@ pub fn strip_ansi(s: &str) -> String {
 /// also counting it correctly.
 const STATUS_GLYPHS: &[(&str, &str)] = &[
     // Pointers.
-    ("\u{276F}", ">"),  // HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT
-    ("\u{27A4}", ">"),  // WHITE RIGHTWARDS ARROWHEAD
-    ("\u{27A5}", ">"),  // BLACK RIGHTWARDS ARROWHEAD
-    ("\u{27A8}", ">"),  // HEAVY ROUNDED RIGHTWARDS ARROWHEAD
-    ("\u{27AA}", ">"),  // BLACK RIGHTWARDS HEAD ARROW
-    ("\u{27AB}", ">"),  // HEAVY ROUNDY-ENDED RIGHTWARDS ARROW
-    ("\u{FE64}", ">"),  // SMALL REVERSED S-SABING BULLET
-    ("\u{2139}", "i"),  // INFORMATION SOURCE - a homoglyph for `i`, and node's
-                         // summary bullet
+    ("\u{276F}", ">"), // HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT
+    ("\u{27A4}", ">"), // WHITE RIGHTWARDS ARROWHEAD
+    ("\u{27A5}", ">"), // BLACK RIGHTWARDS ARROWHEAD
+    ("\u{27A8}", ">"), // HEAVY ROUNDED RIGHTWARDS ARROWHEAD
+    ("\u{27AA}", ">"), // BLACK RIGHTWARDS HEAD ARROW
+    ("\u{27AB}", ">"), // HEAVY ROUNDY-ENDED RIGHTWARDS ARROW
+    ("\u{FE64}", ">"), // SMALL REVERSED S-SABING BULLET
+    ("\u{2139}", "i"), // INFORMATION SOURCE - a homoglyph for `i`, and node's
+    // summary bullet
     ("\u{25B6}", ">"),  // BLACK RIGHT-POINTING TRIANGLE - node's subtest marker
     ("\u{25B8}", ">"),  // BLACK RIGHT-POINTING SMALL TRIANGLE
     ("\u{2192}", "->"), // RIGHTWARDS ARROW
     // Pass / fail / skip.
-    ("\u{2713}", "+"),  // CHECK MARK
-    ("\u{2714}", "+"),  // HEAVY CHECK MARK
-    ("\u{2705}", "+"),  // HEAVY WHITE CHECK MARK
-    ("\u{00D7}", "x"),  // MULTIPLICATION SIGN
-    ("\u{2717}", "x"),  // BALLOT X
-    ("\u{2715}", "x"),  // MULTIPLICATION X
-    ("\u{2716}", "x"),  // HEAVY MULTIPLICATION X
-    ("\u{2718}", "x"),  // HEAVY BALLOT X
-    ("\u{274C}", "x"),  // CROSS MARK
-    ("\u{26D4}", "x"),  // BLACK CROSS
-    ("\u{2A2F}", "x"),  // CROSSED CIRCLE
-    ("\u{2193}", "-"),  // DOWNWARDS ARROW - skip marker
-    ("\u{25CF}", "*"),  // BLACK CIRCLE
-    ("\u{25CB}", "o"),  // WHITE CIRCLE
+    ("\u{2713}", "+"), // CHECK MARK
+    ("\u{2714}", "+"), // HEAVY CHECK MARK
+    ("\u{2705}", "+"), // HEAVY WHITE CHECK MARK
+    ("\u{00D7}", "x"), // MULTIPLICATION SIGN
+    ("\u{2717}", "x"), // BALLOT X
+    ("\u{2715}", "x"), // MULTIPLICATION X
+    ("\u{2716}", "x"), // HEAVY MULTIPLICATION X
+    ("\u{2718}", "x"), // HEAVY BALLOT X
+    ("\u{274C}", "x"), // CROSS MARK
+    ("\u{26D4}", "x"), // BLACK CROSS
+    ("\u{2A2F}", "x"), // CROSSED CIRCLE
+    ("\u{2193}", "-"), // DOWNWARDS ARROW - skip marker
+    ("\u{25CF}", "*"), // BLACK CIRCLE
+    ("\u{25CB}", "o"), // WHITE CIRCLE
     // Separators and rules.
     ("\u{2500}", "-"),   // BOX DRAWINGS LIGHT HORIZONTAL
     ("\u{2501}", "-"),   // BOX DRAWINGS HEAVY HORIZONTAL
@@ -420,7 +420,7 @@ fn scan_content(line: &str, start: usize, end: usize, m: &mut TextMetrics) {
             continue;
         }
 
-                if b[i] < 0x20 || b[i] == 0x7f {
+        if b[i] < 0x20 || b[i] == 0x7f {
             // TAB is whitespace and is counted by the line scanner as part of
             // the leading/trailing/interior runs. Counting it here as well
             // double-counted it: `content_bytes`, computed as the remainder,

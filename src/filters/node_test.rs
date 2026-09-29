@@ -6,8 +6,6 @@ use std::sync::LazyLock;
 /// how a filter ends up one `ESC[2K` away from eating its own output.
 pub use crate::waste::strip_ansi;
 
-
-
 fn strip_homoglyphs(input: &str) -> String {
     crate::waste::strip_status_glyphs(input)
 }
@@ -31,9 +29,8 @@ static RE_SUMMARY_ITEM: LazyLock<Regex> = LazyLock::new(|| {
 
 /// TAP is the other reporter `node --test` can be configured to use, and it is
 /// what CI tends to select. `ok 1 - name` / `not ok 2 - name`.
-static RE_TAP_FAIL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^not ok\s+\d+").expect("literal pattern for re_tap_fail")
-});
+static RE_TAP_FAIL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^not ok\s+\d+").expect("literal pattern for re_tap_fail"));
 
 static RE_TAP_SUMMARY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"^#\s+(tests|pass|fail|cancelled|skipped|todo)\s+(\S+)\s*$")
@@ -48,7 +45,9 @@ fn looks_like_node_test_output(output: &str) -> bool {
     output.contains("tests ")
         || output.contains("pass ")
         || output.contains("not ok")
-        || output.lines().any(|l| RE_SPEC_FAIL.is_match(l) || RE_TAP_FAIL.is_match(l))
+        || output
+            .lines()
+            .any(|l| RE_SPEC_FAIL.is_match(l) || RE_TAP_FAIL.is_match(l))
 }
 
 #[must_use]

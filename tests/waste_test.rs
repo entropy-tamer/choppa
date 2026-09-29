@@ -211,13 +211,10 @@ fn marker_glyphs_are_normalised_even_when_nothing_compresses_the_output() {
 #[test]
 fn every_marker_class_is_normalised() {
     let c = Compressor::default();
-    let raw = "\u{2714} pass\n\u{2717} fail\n\u{25B6} subtest\n\u{25B8} subtest\n\u{2193} skipped\n";
+    let raw =
+        "\u{2714} pass\n\u{2717} fail\n\u{25B6} subtest\n\u{25B8} subtest\n\u{2193} skipped\n";
     let r = c.compress("acme-report", raw, false).expect("result");
-    assert!(
-        r.compressed.is_ascii(),
-        "not ascii: {:?}",
-        r.compressed
-    );
+    assert!(r.compressed.is_ascii(), "not ascii: {:?}", r.compressed);
 }
 
 #[test]

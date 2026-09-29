@@ -15,7 +15,8 @@ use choppa::{Compressor, Config};
 
 /// True when `s` contains any byte outside printable ASCII, tab, or newline.
 fn has_non_ascii(s: &str) -> bool {
-    s.bytes().any(|b| !(0x09..=0x0A).contains(&b) && !(0x20..=0x7E).contains(&b))
+    s.bytes()
+        .any(|b| !(0x09..=0x0A).contains(&b) && !(0x20..=0x7E).contains(&b))
 }
 
 fn fixture(name: &str) -> String {
@@ -98,7 +99,10 @@ fn node_test_failure_block_survives_intact() {
         out.contains("test/thing.test.js:42:9"),
         "stack frame eaten: {out:?}"
     );
-    assert!(out.contains("does the thing"), "failure name eaten: {out:?}");
+    assert!(
+        out.contains("does the thing"),
+        "failure name eaten: {out:?}"
+    );
 }
 
 #[test]
@@ -189,7 +193,11 @@ fn compressor_routes_a_compound_node_test_command() {
     let raw = fixture("node-test-pass.txt");
 
     let result = compressor
-        .compress("touch x && node --test test/symbol-sets.test.ts", &raw, false)
+        .compress(
+            "touch x && node --test test/symbol-sets.test.ts",
+            &raw,
+            false,
+        )
         .expect("compound node --test must compress");
 
     assert_eq!(result.filter_used, "node_test");

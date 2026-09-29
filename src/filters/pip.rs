@@ -1,10 +1,12 @@
 use regex::Regex;
 
 fn looks_like_pip_install_output(output: &str) -> bool {
-    output.contains("Successfully installed") || output.contains("already satisfied") || output.contains("Requirement already satisfied")
+    output.contains("Successfully installed")
+        || output.contains("already satisfied")
+        || output.contains("Requirement already satisfied")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -54,7 +56,11 @@ pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
 
     if !installed_line.is_empty() {
         let pkgs: Vec<&str> = installed_line.split_whitespace().collect();
-        out.push_str(&format!("installed {} packages: {}", pkgs.len(), installed_line));
+        out.push_str(&format!(
+            "installed {} packages: {}",
+            pkgs.len(),
+            installed_line
+        ));
     } else if up_to_date > 0 {
         out.push_str(&format!("{up_to_date} packages already up to date"));
     }
@@ -77,7 +83,7 @@ fn looks_like_pip_list_output(output: &str) -> bool {
     output.contains("Package") && output.contains("Version") || output.contains("---")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_list(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

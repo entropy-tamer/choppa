@@ -33,7 +33,7 @@ fn find_indices(fields: &[&str], names: &[&str]) -> Vec<usize> {
     indices
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -111,7 +111,8 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     let mut out = Vec::new();
     // Build filtered header
-    let header_parts: Vec<&str> = keep_cols.iter()
+    let header_parts: Vec<&str> = keep_cols
+        .iter()
         .filter_map(|&idx| fields.get(idx).copied())
         .collect();
     out.push(header_parts.join("\t"));

@@ -4,7 +4,7 @@ fn looks_like_terraform_init_output(output: &str) -> bool {
     output.contains("Installing") || output.contains("Terraform has been successfully initialized")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

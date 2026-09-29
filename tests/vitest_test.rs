@@ -12,15 +12,15 @@ use choppa::{Compressor, Config};
 
 /// True when `s` contains any byte outside printable ASCII, tab, or newline.
 fn has_non_ascii(s: &str) -> bool {
-    s.bytes().any(|b| !(0x09..=0x0A).contains(&b) && !(0x20..=0x7E).contains(&b))
+    s.bytes()
+        .any(|b| !(0x09..=0x0A).contains(&b) && !(0x20..=0x7E).contains(&b))
 }
 
 fn fixture(name: &str) -> String {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
         .join(name);
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("read fixture {name}: {e}"))
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read fixture {name}: {e}"))
 }
 
 // ---------------------------------------------------------------------------
@@ -65,7 +65,10 @@ fn vitest5_marker_codepoints_are_mapped() {
     // U+2193 DOWNWARDS ARROW - the Vitest 5 skipped marker.
     assert_eq!(strip_homoglyphs("\u{2193} skipped test"), "- skipped test");
     // U+276F - the file and location pointer.
-    assert_eq!(strip_homoglyphs("\u{276f} test/a.test.ts"), "> test/a.test.ts");
+    assert_eq!(
+        strip_homoglyphs("\u{276f} test/a.test.ts"),
+        "> test/a.test.ts"
+    );
     // U+2713 - the pass marker.
     assert_eq!(strip_homoglyphs("\u{2713} passing"), "+ passing");
     // U+250F - the rule Vitest 5 draws its separators with.
@@ -83,7 +86,11 @@ fn unnamed_decorative_codepoints_are_still_flattened() {
     // arrow with tip leftwards -- none of these are in the named map.
     for c in ['\u{2502}', '\u{25cf}', '\u{21b5}', '\u{2b1b}'] {
         let mapped = strip_homoglyphs(&format!("a{c}b"));
-        assert!(mapped.is_ascii(), "U+{:04X} survived as {mapped:?}", c as u32);
+        assert!(
+            mapped.is_ascii(),
+            "U+{:04X} survived as {mapped:?}",
+            c as u32
+        );
     }
 }
 
@@ -91,7 +98,10 @@ fn unnamed_decorative_codepoints_are_still_flattened() {
 /// decorative ranges precisely so it does not mangle content.
 #[test]
 fn text_outside_decorative_ranges_is_preserved() {
-    assert_eq!(strip_homoglyphs("caf\u{e9} na\u{ef}ve"), "caf\u{e9} na\u{ef}ve");
+    assert_eq!(
+        strip_homoglyphs("caf\u{e9} na\u{ef}ve"),
+        "caf\u{e9} na\u{ef}ve"
+    );
     assert_eq!(strip_homoglyphs("\u{4f60}\u{597d}"), "\u{4f60}\u{597d}");
 }
 
@@ -174,7 +184,9 @@ fn summary_labels_match_with_and_without_a_colon() {
 #[test]
 fn all_failing_tests_are_reported() {
     let out = compress(&fixture("vitest5-fail.txt"), false).unwrap();
-    let blocks = out.matches("FAIL test/suite/zz-choppa-fixture.test.ts").count();
+    let blocks = out
+        .matches("FAIL test/suite/zz-choppa-fixture.test.ts")
+        .count();
     assert_eq!(blocks, 2, "expected both failure blocks in:\n{out}");
     assert!(out.contains("fails with a string comparison"), "{out}");
 }
@@ -198,7 +210,10 @@ fn diff_plus_lines_are_not_counted_as_passes() {
 #[test]
 fn source_frames_are_dropped_but_the_location_is_kept() {
     let out = compress(&fixture("vitest5-fail.txt"), false).unwrap();
-    assert!(out.contains("test/suite/zz-choppa-fixture.test.ts:9:52"), "{out}");
+    assert!(
+        out.contains("test/suite/zz-choppa-fixture.test.ts:9:52"),
+        "{out}"
+    );
     // A numbered frame line is `    9|         expect(...)`.
     assert!(!out.contains("9|"), "source frame leaked:\n{out}");
 }
@@ -207,7 +222,10 @@ fn source_frames_are_dropped_but_the_location_is_kept() {
 fn structural_lines_are_dropped() {
     let out = compress(&fixture("vitest5-fail.txt"), false).unwrap();
     assert!(!out.contains("RUN  v"), "banner leaked:\n{out}");
-    assert!(!out.contains("Failed Tests 2"), "section header leaked:\n{out}");
+    assert!(
+        !out.contains("Failed Tests 2"),
+        "section header leaked:\n{out}"
+    );
     assert!(!out.contains("Start at"), "wall clock leaked:\n{out}");
     assert!(!out.contains("[1/2]"), "block rule leaked:\n{out}");
 }
@@ -251,16 +269,20 @@ fn compressor_routes_a_vitest_command_to_the_vitest_filter() {
     let raw = fixture("vitest5-fail.txt");
 
     let result = compressor
-        .compress(
-            "pnpm exec vitest run test/suite/foo.test.ts",
-            &raw,
-            false,
-        )
+        .compress("pnpm exec vitest run test/suite/foo.test.ts", &raw, false)
         .expect("vitest command must compress");
 
     assert_eq!(result.filter_used, "vitest");
-    assert!(!has_non_ascii(&result.compressed), "{:?}", result.compressed);
-    assert!(result.compressed.contains("Test Files:"), "{}", result.compressed);
+    assert!(
+        !has_non_ascii(&result.compressed),
+        "{:?}",
+        result.compressed
+    );
+    assert!(
+        result.compressed.contains("Test Files:"),
+        "{}",
+        result.compressed
+    );
 }
 
 /// The dispatch is on the command string. A vitest run reached by some other

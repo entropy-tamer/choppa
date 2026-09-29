@@ -1,7 +1,10 @@
 use regex::Regex;
 
 fn looks_like_terraform_apply_output(output: &str) -> bool {
-    output.contains("Creating") || output.contains("Modifying") || output.contains("Destroying") || output.contains("Apply complete")
+    output.contains("Creating")
+        || output.contains("Modifying")
+        || output.contains("Destroying")
+        || output.contains("Apply complete")
 }
 
 fn map_tf_apply_action(completion: &str) -> String {
@@ -19,7 +22,7 @@ fn map_tf_apply_action(completion: &str) -> String {
     }
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -29,13 +32,22 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    let re_tf_apply_action = Regex::new(r"^(\S+):\s+(Creating|Modifying|Destroying|Reading)\.\.\.\s*$").ok()?;
-    let re_tf_apply_complete = Regex::new(r"^(\S+):\s+(Creation|Modifications|Destruction|Read)\s+complete\s+after\s+(\S+)").ok()?;
-    let re_tf_apply_still = Regex::new(r"(?i)still\s+(creating|modifying|destroying|reading)").ok()?;
-    let re_tf_apply_summary = Regex::new(r"Apply complete!\s+Resources:\s+(\d+)\s+added,\s+(\d+)\s+changed,\s+(\d+)\s+destroyed").ok()?;
+    let re_tf_apply_action =
+        Regex::new(r"^(\S+):\s+(Creating|Modifying|Destroying|Reading)\.\.\.\s*$").ok()?;
+    let re_tf_apply_complete = Regex::new(
+        r"^(\S+):\s+(Creation|Modifications|Destruction|Read)\s+complete\s+after\s+(\S+)",
+    )
+    .ok()?;
+    let re_tf_apply_still =
+        Regex::new(r"(?i)still\s+(creating|modifying|destroying|reading)").ok()?;
+    let re_tf_apply_summary = Regex::new(
+        r"Apply complete!\s+Resources:\s+(\d+)\s+added,\s+(\d+)\s+changed,\s+(\d+)\s+destroyed",
+    )
+    .ok()?;
     let re_tf_apply_error = Regex::new(r"(?i)^(error|warning)\b").ok()?;
     let re_tf_apply_error_colon = Regex::new(r"(?i)error:").ok()?;
-    let re_tf_destroy_summary = Regex::new(r"Destroy complete!\s+Resources:\s+(\d+)\s+destroyed").ok()?;
+    let re_tf_destroy_summary =
+        Regex::new(r"Destroy complete!\s+Resources:\s+(\d+)\s+destroyed").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
 
@@ -43,7 +55,8 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let mut summary = String::new();
     let mut errors = Vec::new();
     let mut completed: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    let mut in_progress: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    let mut in_progress: std::collections::HashMap<String, String> =
+        std::collections::HashMap::new();
 
     for line in &lines {
         let trimmed = line.trim();
@@ -55,7 +68,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
         // Capture apply summary
         if let Some(caps) = re_tf_apply_summary.captures(trimmed) {
-            summary = format!("Apply complete! Resources: {} added, {} changed, {} destroyed", &caps[1], &caps[2], &caps[3]);
+            summary = format!(
+                "Apply complete! Resources: {} added, {} changed, {} destroyed",
+                &caps[1], &caps[2], &caps[3]
+            );
             continue;
         }
 

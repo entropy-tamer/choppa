@@ -2,7 +2,7 @@ fn looks_like_docker_pull_output(output: &str) -> bool {
     output.contains("Pulling from") || output.contains("Digest:") || output.contains("Status:")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -41,16 +41,17 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Drop: individual layer lines
-        if t.contains(": Pull complete") ||
-           t.contains(": Waiting") ||
-           t.contains(": Downloading") ||
-           t.contains(": Extracting") ||
-           t.contains(": Verifying Checksum") ||
-           t.contains(": Already exists") ||
-           t.contains(": Download complete") ||
-           t.starts_with("Using default tag:") ||
-           t.starts_with("Pulling from") ||
-           t.contains("Pulling from") {
+        if t.contains(": Pull complete")
+            || t.contains(": Waiting")
+            || t.contains(": Downloading")
+            || t.contains(": Extracting")
+            || t.contains(": Verifying Checksum")
+            || t.contains(": Already exists")
+            || t.contains(": Download complete")
+            || t.starts_with("Using default tag:")
+            || t.starts_with("Pulling from")
+            || t.contains("Pulling from")
+        {
             continue;
         }
 

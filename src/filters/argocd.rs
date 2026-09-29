@@ -40,7 +40,7 @@ fn safe_extract(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_app_list(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -67,7 +67,8 @@ pub fn compress_app_list(output: &str, _is_stderr: bool) -> Option<String> {
     let col_bounds = find_column_boundaries(header, &fields);
 
     let mut out = Vec::new();
-    let header_parts: Vec<&str> = keep_cols.iter()
+    let header_parts: Vec<&str> = keep_cols
+        .iter()
         .filter_map(|&idx| fields.get(idx).copied())
         .collect();
     out.push(header_parts.join("\t"));
@@ -90,7 +91,7 @@ pub fn compress_app_list(output: &str, _is_stderr: bool) -> Option<String> {
     Some(out.join("\n"))
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_app_sync(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -158,7 +159,7 @@ pub fn compress_app_sync(output: &str, _is_stderr: bool) -> Option<String> {
     Some(out.join("\n"))
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_app_get(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -171,8 +172,14 @@ pub fn compress_app_get(output: &str, _is_stderr: bool) -> Option<String> {
     let lines: Vec<&str> = output.lines().collect();
 
     let keep_prefixes = [
-        "Name:", "Sync Status:", "Health Status:", "Message:",
-        "Conditions:", "Condition:", "Error:", "Warning:",
+        "Name:",
+        "Sync Status:",
+        "Health Status:",
+        "Message:",
+        "Conditions:",
+        "Condition:",
+        "Error:",
+        "Warning:",
     ];
 
     let mut out = Vec::new();

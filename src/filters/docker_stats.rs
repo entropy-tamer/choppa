@@ -10,7 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -58,7 +58,11 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         };
 
         let entry = format!("{name} {cpu} {mem}");
-        let entry = if pids.is_empty() { entry } else { format!("{entry} pids:{pids}") };
+        let entry = if pids.is_empty() {
+            entry
+        } else {
+            format!("{entry} pids:{pids}")
+        };
         out.push(entry);
     }
 

@@ -1,9 +1,9 @@
-use std::io::{self, Read};
 use std::env;
+use std::io::{self, Read};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
-    
+
     // Handle help flag
     if args.len() > 1 && (args[1] == "--help" || args[1] == "-h") {
         eprintln!("Usage: choppa-cli [--stats] <command>");
@@ -13,7 +13,7 @@ fn main() {
         eprintln!("  --help, -h Show this help message");
         std::process::exit(0);
     }
-    
+
     if args.len() < 2 {
         eprintln!("Usage: choppa-cli [--stats] <command>");
         eprintln!("Reads from stdin, outputs compressed result to stdout");
@@ -22,35 +22,39 @@ fn main() {
         eprintln!("  --help, -h Show this help message");
         std::process::exit(1);
     }
-    
+
     // Parse arguments
     let show_stats = args.len() > 1 && args[1] == "--stats";
     let command_idx = if show_stats { 2 } else { 1 };
-    
+
     if args.len() <= command_idx {
         eprintln!("Error: command required");
         std::process::exit(1);
     }
-    
+
     let command = &args[command_idx];
-    
+
     // Read stdin
     let mut input = String::new();
-    io::stdin().read_to_string(&mut input).expect("Failed to read stdin");
-    
+    io::stdin()
+        .read_to_string(&mut input)
+        .expect("Failed to read stdin");
+
     // Create compressor with default config
     let config = choppa::Config::default();
     let compressor = choppa::Compressor::new(config);
-    
+
     // Compress
     if let Some(result) = compressor.compress(command, &input, false) {
         println!("{}", result.compressed);
         if show_stats {
-            eprintln!("[choppa] Compressed: {} -> {} bytes (ratio: {:.2}, filter: {})",
+            eprintln!(
+                "[choppa] Compressed: {} -> {} bytes (ratio: {:.2}, filter: {})",
                 result.original_size,
                 result.compressed_size,
                 result.compression_ratio,
-                result.filter_used);
+                result.filter_used
+            );
         }
     } else {
         // No compression applied, output original

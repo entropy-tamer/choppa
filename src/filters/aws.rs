@@ -2,13 +2,13 @@ use regex::Regex;
 use std::collections::HashMap;
 
 fn is_aws_error(output: &str) -> bool {
-    output.contains("An error occurred") ||
-        output.contains("AccessDenied") ||
-        output.contains("NoSuchBucket") ||
-        output.contains("NoSuchKey") ||
-        output.contains("InvalidParameterValue") ||
-        output.contains("UnauthorizedAccess") ||
-        (output.contains("\"Error\"") && output.contains("\"Code\""))
+    output.contains("An error occurred")
+        || output.contains("AccessDenied")
+        || output.contains("NoSuchBucket")
+        || output.contains("NoSuchKey")
+        || output.contains("InvalidParameterValue")
+        || output.contains("UnauthorizedAccess")
+        || (output.contains("\"Error\"") && output.contains("\"Code\""))
 }
 
 fn human_size(bytes: i64) -> String {
@@ -23,7 +23,7 @@ fn human_size(bytes: i64) -> String {
     }
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -39,7 +39,7 @@ pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
     }
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_s3_ls(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -49,7 +49,8 @@ pub fn compress_s3_ls(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    let re_s3_file = Regex::new(r"^\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s+(\d+)\s+(.+)$").ok()?;
+    let re_s3_file =
+        Regex::new(r"^\s*\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s+(\d+)\s+(.+)$").ok()?;
     let re_s3_pre = Regex::new(r"^\s*PRE\s+(.+)$").ok()?;
 
     let lines: Vec<&str> = output.lines().collect();
@@ -89,7 +90,11 @@ pub fn compress_s3_ls(output: &str, _is_stderr: bool) -> Option<String> {
     if prefixes.is_empty() {
         if other_lines.len() > 20 {
             let result = other_lines[..20].join("\n");
-            return Some(format!("{}\n... ({} more items)", result, other_lines.len() - 20));
+            return Some(format!(
+                "{}\n... ({} more items)",
+                result,
+                other_lines.len() - 20
+            ));
         }
         return Some(other_lines.join("\n"));
     }
@@ -101,11 +106,20 @@ pub fn compress_s3_ls(output: &str, _is_stderr: bool) -> Option<String> {
     prefix_order.sort();
     for prefix in &prefix_order {
         let s = prefixes.get(prefix).expect("operation should succeed");
-        out.push(format!("{}/ - {} files, {}", prefix, s.count, human_size(s.total_size)));
+        out.push(format!(
+            "{}/ - {} files, {}",
+            prefix,
+            s.count,
+            human_size(s.total_size)
+        ));
     }
     if let Some(s) = prefixes.get(".") {
         out.pop();
-        out.push(format!("(root) - {} files, {}", s.count, human_size(s.total_size)));
+        out.push(format!(
+            "(root) - {} files, {}",
+            s.count,
+            human_size(s.total_size)
+        ));
     }
 
     Some(out.join("\n"))
@@ -117,7 +131,7 @@ struct PrefixStats {
     total_size: i64,
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_ec2_describe(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -136,8 +150,10 @@ pub fn compress_ec2_describe(output: &str, _is_stderr: bool) -> Option<String> {
                         for inst in instances {
                             if let Some(i) = inst.as_object() {
                                 let id = i.get("InstanceId").and_then(|v| v.as_str()).unwrap_or("");
-                                let itype = i.get("InstanceType").and_then(|v| v.as_str()).unwrap_or("");
-                                let state = i.get("State")
+                                let itype =
+                                    i.get("InstanceType").and_then(|v| v.as_str()).unwrap_or("");
+                                let state = i
+                                    .get("State")
                                     .and_then(|v| v.as_object())
                                     .and_then(|v| v.get("Name"))
                                     .and_then(|v| v.as_str())
@@ -171,7 +187,11 @@ fn extract_name_tag(instance: &serde_json::Map<String, serde_json::Value>) -> St
             if let Some(t) = tag.as_object() {
                 if let Some(key) = t.get("Key").and_then(|v| v.as_str()) {
                     if key == "Name" {
-                        return t.get("Value").and_then(|v| v.as_str()).unwrap_or("(no name)").to_string();
+                        return t
+                            .get("Value")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("(no name)")
+                            .to_string();
                     }
                 }
             }
@@ -180,7 +200,7 @@ fn extract_name_tag(instance: &serde_json::Map<String, serde_json::Value>) -> St
     "(no name)".to_string()
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_logs(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -209,7 +229,12 @@ fn filter_log_events(events: &[serde_json::Value]) -> String {
 
     for e in events {
         if let Some(ev) = e.as_object() {
-            let mut msg = ev.get("message").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+            let mut msg = ev
+                .get("message")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim()
+                .to_string();
             if let Some(idx) = msg.find(' ') {
                 let candidate = &msg[..idx];
                 if candidate.len() > 10 && (candidate.contains('T') || candidate.contains(':')) {
@@ -218,7 +243,13 @@ fn filter_log_events(events: &[serde_json::Value]) -> String {
             }
             if !msg.is_empty() {
                 if !seen.contains_key(&msg) {
-                    seen.insert(msg.clone(), MsgCount { msg: msg.clone(), count: 0 });
+                    seen.insert(
+                        msg.clone(),
+                        MsgCount {
+                            msg: msg.clone(),
+                            count: 0,
+                        },
+                    );
                     order.push(msg.clone());
                 }
                 seen.get_mut(&msg).expect("operation should succeed").count += 1;
@@ -254,10 +285,18 @@ fn deduplicate_lines(raw: &str) -> String {
         let trimmed = line.trim_end_matches('\r').trim();
         if !trimmed.is_empty() {
             if !seen.contains_key(trimmed) {
-                seen.insert(trimmed.to_string(), LineCount { line: trimmed.to_string(), count: 0 });
+                seen.insert(
+                    trimmed.to_string(),
+                    LineCount {
+                        line: trimmed.to_string(),
+                        count: 0,
+                    },
+                );
                 order.push(trimmed.to_string());
             }
-            seen.get_mut(trimmed).expect("operation should succeed").count += 1;
+            seen.get_mut(trimmed)
+                .expect("operation should succeed")
+                .count += 1;
         }
     }
 

@@ -1,10 +1,12 @@
 use regex::Regex;
 
 fn looks_like_composer_output(output: &str) -> bool {
-    output.contains("Package operations") || output.contains("Generating") || output.contains("Exception")
+    output.contains("Package operations")
+        || output.contains("Generating")
+        || output.contains("Exception")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

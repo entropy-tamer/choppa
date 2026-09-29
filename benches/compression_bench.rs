@@ -1,19 +1,21 @@
-use criterion::{criterion_group, criterion_main, Criterion, BenchmarkId};
 use choppa::{Compressor, Config};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use std::hint::black_box;
 
 fn bench_json_compression(c: &mut Criterion) {
     let large_json = r#"{"users":[{"id":1,"name":"Alice","email":"alice@example.com"},{"id":2,"name":"Bob","email":"bob@example.com"},{"id":3,"name":"Charlie","email":"charlie@example.com"},{"id":4,"name":"Diana","email":"diana@example.com"},{"id":5,"name":"Eve","email":"eve@example.com"},{"id":6,"name":"Frank","email":"frank@example.com"},{"id":7,"name":"Grace","email":"grace@example.com"},{"id":8,"name":"Henry","email":"henry@example.com"},{"id":9,"name":"Ivy","email":"ivy@example.com"},{"id":10,"name":"Jack","email":"jack@example.com"}]}"#.repeat(10);
-    
+
     let mut group = c.benchmark_group("json_compression");
-    
-    group.bench_with_input(BenchmarkId::from_parameter(large_json.len()), &large_json, |b, input| {
-        let compressor = Compressor::new(Config::default());
-        b.iter(|| {
-            black_box(compressor.compress("test", input, false))
-        });
-    });
-    
+
+    group.bench_with_input(
+        BenchmarkId::from_parameter(large_json.len()),
+        &large_json,
+        |b, input| {
+            let compressor = Compressor::new(Config::default());
+            b.iter(|| black_box(compressor.compress("test", input, false)));
+        },
+    );
+
     group.finish();
 }
 
@@ -42,17 +44,20 @@ Changes not staged for commit:
   modified:   Cargo.toml
   modified:   README.md
   modified:   tests/integration_test.rs
-  modified:   benches/compression_bench.rs".repeat(5);
-    
+  modified:   benches/compression_bench.rs"
+        .repeat(5);
+
     let mut group = c.benchmark_group("git_status_compression");
-    
-    group.bench_with_input(BenchmarkId::from_parameter(git_status.len()), &git_status, |b, input| {
-        let compressor = Compressor::new(Config::default());
-        b.iter(|| {
-            black_box(compressor.compress("git status", input, false))
-        });
-    });
-    
+
+    group.bench_with_input(
+        BenchmarkId::from_parameter(git_status.len()),
+        &git_status,
+        |b, input| {
+            let compressor = Compressor::new(Config::default());
+            b.iter(|| black_box(compressor.compress("git status", input, false)));
+        },
+    );
+
     group.finish();
 }
 
@@ -72,19 +77,27 @@ fn bench_log_compression(c: &mut Criterion) {
 2024-04-16T10:30:10.789Z INFO  New connection from 192.168.1.101
 2024-04-16T10:30:11.012Z INFO  Processing request
 2024-04-16T10:30:12.345Z INFO  Request processed successfully
-2024-04-16T10:30:13.678Z INFO  Connection closed".repeat(10);
-    
+2024-04-16T10:30:13.678Z INFO  Connection closed"
+        .repeat(10);
+
     let mut group = c.benchmark_group("log_compression");
-    
-    group.bench_with_input(BenchmarkId::from_parameter(log_output.len()), &log_output, |b, input| {
-        let compressor = Compressor::new(Config::default());
-        b.iter(|| {
-            black_box(compressor.compress("test", input, false))
-        });
-    });
-    
+
+    group.bench_with_input(
+        BenchmarkId::from_parameter(log_output.len()),
+        &log_output,
+        |b, input| {
+            let compressor = Compressor::new(Config::default());
+            b.iter(|| black_box(compressor.compress("test", input, false)));
+        },
+    );
+
     group.finish();
 }
 
-criterion_group!(benches, bench_json_compression, bench_git_status_compression, bench_log_compression);
+criterion_group!(
+    benches,
+    bench_json_compression,
+    bench_git_status_compression,
+    bench_log_compression
+);
 criterion_main!(benches);

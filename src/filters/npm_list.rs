@@ -123,7 +123,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             out.push_str(&format!("  {e}\n"));
         }
         if errors.len() > MAX_ERRORS {
-            out.push_str(&format!("  ... {} more (all of the same kind)\n", errors.len() - MAX_ERRORS));
+            out.push_str(&format!(
+                "  ... {} more (all of the same kind)\n",
+                errors.len() - MAX_ERRORS
+            ));
         }
     }
     for dep in &top_level {

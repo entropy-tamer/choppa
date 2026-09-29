@@ -1,13 +1,13 @@
 fn is_gcloud_error(output: &str) -> bool {
-    output.contains("ERROR:") ||
-        output.contains("error:") ||
-        output.starts_with("ERROR") ||
-        output.contains("PERMISSION_DENIED") ||
-        output.contains("NOT_FOUND") ||
-        output.contains("could not be found")
+    output.contains("ERROR:")
+        || output.contains("error:")
+        || output.starts_with("ERROR")
+        || output.contains("PERMISSION_DENIED")
+        || output.contains("NOT_FOUND")
+        || output.contains("could not be found")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -27,7 +27,7 @@ pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
     Some(filter_gcloud_table(trimmed))
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_instances_list(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -77,7 +77,11 @@ pub fn compress_instances_list(output: &str, _is_stderr: bool) -> Option<String>
         out.push(format!("{name}  {zone}  {status}"));
     }
 
-    Some(format!("Instances ({}):\n{}", data_lines.len(), out.join("\n")))
+    Some(format!(
+        "Instances ({}):\n{}",
+        data_lines.len(),
+        out.join("\n")
+    ))
 }
 
 fn find_column_indices(header: &str) -> (i32, i32, i32) {
@@ -143,7 +147,11 @@ fn filter_gcloud_table(raw: &str) -> String {
     for data_line in data_lines.iter().take(MAX_ROWS.min(data_lines.len())) {
         out.push(data_line.to_string());
     }
-    out.push(format!("... ({} more rows, {} total)", data_lines.len() - MAX_ROWS, data_lines.len()));
+    out.push(format!(
+        "... ({} more rows, {} total)",
+        data_lines.len() - MAX_ROWS,
+        data_lines.len()
+    ));
 
     out.join("\n")
 }

@@ -21,7 +21,7 @@ fn map_tf_action(desc: &str) -> String {
     }
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -31,7 +31,8 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    let re_tf_plan_summary = Regex::new(r"Plan:\s+(\d+)\s+to add,\s+(\d+)\s+to change,\s+(\d+)\s+to destroy").ok()?;
+    let re_tf_plan_summary =
+        Regex::new(r"Plan:\s+(\d+)\s+to add,\s+(\d+)\s+to change,\s+(\d+)\s+to destroy").ok()?;
     let re_tf_resource_action = Regex::new(r"^#\s+(\S+)\s+will be\s+(.+)$").ok()?;
     let re_tf_resource_must_replace = Regex::new(r"^#\s+(\S+)\s+must be\s+(.+)$").ok()?;
     let re_tf_changed_attr = Regex::new(r"^\s+~\s+(.+)").ok()?;
@@ -61,7 +62,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
         // Capture summary
         if let Some(caps) = re_tf_plan_summary.captures(trimmed) {
-            summary = format!("Plan: {} to add, {} to change, {} to destroy", &caps[1], &caps[2], &caps[3]);
+            summary = format!(
+                "Plan: {} to add, {} to change, {} to destroy",
+                &caps[1], &caps[2], &caps[3]
+            );
             continue;
         }
 

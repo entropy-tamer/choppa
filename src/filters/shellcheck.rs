@@ -63,7 +63,9 @@ fn looks_like_shellcheck_output(output: &str) -> bool {
 /// in this crate.
 fn shellcheck_code_present(output: &str) -> bool {
     let bytes = output.as_bytes();
-    bytes.windows(3).any(|w| w[0] == b'S' && w[1] == b'C' && w[2].is_ascii_digit())
+    bytes
+        .windows(3)
+        .any(|w| w[0] == b'S' && w[1] == b'C' && w[2].is_ascii_digit())
 }
 
 #[must_use]

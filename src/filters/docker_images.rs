@@ -10,7 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -27,7 +27,12 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     // Skip warning lines at the top
     let mut start_idx = 0;
-    while start_idx < lines.len() && lines[start_idx].trim().to_uppercase().starts_with("WARNING") {
+    while start_idx < lines.len()
+        && lines[start_idx]
+            .trim()
+            .to_uppercase()
+            .starts_with("WARNING")
+    {
         start_idx += 1;
     }
     if start_idx >= lines.len() {
@@ -68,7 +73,11 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         tagged.push(format!("{repo}:{tag} {size}"));
     }
 
-    let mut result = if tagged.is_empty() { none_entries.clone() } else { tagged.clone() };
+    let mut result = if tagged.is_empty() {
+        none_entries.clone()
+    } else {
+        tagged.clone()
+    };
 
     let total = tagged.len() + none_entries.len();
     if total == 0 {
@@ -107,7 +116,9 @@ fn filter_docker_images_new_format(lines: &[&str]) -> Option<String> {
             continue;
         }
         let name = extract_column(line, image_idx, name_end).trim().to_string();
-        let disk = extract_column(line, disk_idx.unwrap_or(0), disk_end).trim().to_string();
+        let disk = extract_column(line, disk_idx.unwrap_or(0), disk_end)
+            .trim()
+            .to_string();
         images.push(format!("{name} {disk}"));
     }
 

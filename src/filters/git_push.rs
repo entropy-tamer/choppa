@@ -1,4 +1,4 @@
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -24,7 +24,11 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             continue;
         }
         // Ref update lines: "   abc..def  main -> main" or " * [new branch]" or " + [forced]"
-        if t.contains("->") || t.starts_with("* [new") || t.starts_with("+ [forced") || t.starts_with("- [deleted") {
+        if t.contains("->")
+            || t.starts_with("* [new")
+            || t.starts_with("+ [forced")
+            || t.starts_with("- [deleted")
+        {
             out.push(t.to_string());
             continue;
         }

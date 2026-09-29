@@ -66,7 +66,11 @@ fn a_flag_value_is_not_a_subcommand() {
     assert!(has_subcommand("git --no-pager status", "git", "status"));
     assert!(!has_subcommand("git log --grep status", "git", "status"));
     assert!(!has_subcommand("git log --grep=status", "git", "status"));
-    assert!(!has_subcommand("git commit -m 'fix the status bar'", "git", "status"));
+    assert!(!has_subcommand(
+        "git commit -m 'fix the status bar'",
+        "git",
+        "status"
+    ));
     assert!(has_subcommand("git log --grep status", "git", "log"));
     assert!(has_subcommand("git log -S diff --oneline", "git", "log"));
     assert!(has_subcommand("git status --short", "git", "status"));
@@ -77,13 +81,25 @@ fn a_flag_value_is_not_a_subcommand() {
 #[test]
 fn two_level_families_match_either_leading_position() {
     assert!(has_subcommand_deep("docker compose ps", "docker", "ps"));
-    assert!(has_subcommand_deep("docker compose ps", "docker", "compose"));
+    assert!(has_subcommand_deep(
+        "docker compose ps",
+        "docker",
+        "compose"
+    ));
     assert!(has_subcommand_deep("docker ps", "docker", "ps"));
     assert!(has_subcommand_deep("aws s3 ls bucket", "aws", "ls"));
-    assert!(has_subcommand_deep("aws ec2 describe-instances", "aws", "describe-instances"));
+    assert!(has_subcommand_deep(
+        "aws ec2 describe-instances",
+        "aws",
+        "describe-instances"
+    ));
     assert!(has_subcommand_deep("az vm list", "az", "list"));
     // ...but a flag value still cannot impersonate a verb.
-    assert!(!has_subcommand_deep("docker logs --tail status", "docker", "status"));
+    assert!(!has_subcommand_deep(
+        "docker logs --tail status",
+        "docker",
+        "status"
+    ));
 }
 
 /// Arguments are read out of the segment that runs the program, so a second
@@ -94,8 +110,14 @@ fn program_args_are_segment_scoped() {
         program_args("git log --oneline; npm install", "git").as_deref(),
         Some("log --oneline")
     );
-    assert_eq!(program_args("npm install; git log", "git").as_deref(), Some("log"));
-    assert_eq!(program_args("sudo git log -n 5", "git").as_deref(), Some("log -n 5"));
+    assert_eq!(
+        program_args("npm install; git log", "git").as_deref(),
+        Some("log")
+    );
+    assert_eq!(
+        program_args("sudo git log -n 5", "git").as_deref(),
+        Some("log -n 5")
+    );
     assert_eq!(program_args("git status", "nonexistent-tool"), None);
 }
 
@@ -111,6 +133,9 @@ fn regression_git_log_grep_status() {
 #[test]
 fn regression_sudo_cargo_build() {
     assert!(has_program("sudo cargo build", "cargo"));
-    assert_eq!(program_args("sudo cargo build", "cargo").as_deref(), Some("build"));
+    assert_eq!(
+        program_args("sudo cargo build", "cargo").as_deref(),
+        Some("build")
+    );
     assert!(has_subcommand("sudo cargo build", "cargo", "build"));
 }

@@ -2,7 +2,7 @@ fn looks_like_git_clone_output(output: &str) -> bool {
     output.contains("Cloning into") || output.contains("remote:")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -41,19 +41,18 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
         // Keep: error lines
         let lower = t.to_lowercase();
-        if lower.contains("error") ||
-           lower.contains("fatal") ||
-           lower.contains("warning") {
+        if lower.contains("error") || lower.contains("fatal") || lower.contains("warning") {
             out.push(t.to_string());
             continue;
         }
 
         // Drop: progress/counting lines
-        if t.starts_with("remote: Enumerating") ||
-           t.starts_with("remote: Counting") ||
-           t.starts_with("remote: Compressing") ||
-           t.starts_with("Receiving objects:") ||
-           t.starts_with("remote:") {
+        if t.starts_with("remote: Enumerating")
+            || t.starts_with("remote: Counting")
+            || t.starts_with("remote: Compressing")
+            || t.starts_with("Receiving objects:")
+            || t.starts_with("remote:")
+        {
             continue;
         }
 

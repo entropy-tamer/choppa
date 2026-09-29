@@ -98,7 +98,10 @@ compilation terminated.
 
 #[test]
 fn ctest_is_selected() {
-    assert_eq!(selected_filter("ctest --output-on-failure", CTEST).as_deref(), Some("ctest"));
+    assert_eq!(
+        selected_filter("ctest --output-on-failure", CTEST).as_deref(),
+        Some("ctest")
+    );
 }
 
 #[test]
@@ -152,25 +155,43 @@ fn gpp_build_is_selected() {
 
 #[test]
 fn shellcheck_retains_every_code() {
-    let out = shellcheck::compress(SHELLCHECK, true).expect("shellcheck must accept its own output");
+    let out =
+        shellcheck::compress(SHELLCHECK, true).expect("shellcheck must accept its own output");
     assert!(out.contains("SC2086"), "SC2086 lost:\n{out}");
     assert!(out.contains("SC2164"), "SC2164 lost:\n{out}");
-    assert!(out.contains("cleanup.sh:12"), "file:line context lost:\n{out}");
+    assert!(
+        out.contains("cleanup.sh:12"),
+        "file:line context lost:\n{out}"
+    );
     assert!(out.contains("build.sh:3"), "second file lost:\n{out}");
     // Default-format diagnostics carry no severity. They must still be
     // reported, not filed as info and dropped.
-    assert!(out.contains("warning"), "unlabelled diagnostics vanished:\n{out}");
+    assert!(
+        out.contains("warning"),
+        "unlabelled diagnostics vanished:\n{out}"
+    );
 }
 
 #[test]
 fn cmake_retains_the_configure_reason() {
-    let (out, _) = dispatch("cmake --build .", CMAKE, true, &CommandCompressionConfig::default())
-        .expect("cmake payload must not decline");
-    assert!(out.contains("Could NOT find Vulkan"), "the reason was dropped:\n{out}");
+    let (out, _) = dispatch(
+        "cmake --build .",
+        CMAKE,
+        true,
+        &CommandCompressionConfig::default(),
+    )
+    .expect("cmake payload must not decline");
+    assert!(
+        out.contains("Could NOT find Vulkan"),
+        "the reason was dropped:\n{out}"
+    );
     assert!(out.contains("CMakeLists.txt:42"), "file:line lost:\n{out}");
     // The call stack belongs to cmake, not to the message. Folding it in is the
     // "filter discards the part that explains the failure" shape, inverted.
-    assert!(!out.contains("Call Stack"), "call stack folded into the message:\n{out}");
+    assert!(
+        !out.contains("Call Stack"),
+        "call stack folded into the message:\n{out}"
+    );
 }
 
 #[test]
@@ -182,8 +203,14 @@ fn docker_build_retains_the_solve_failure() {
         &CommandCompressionConfig::default(),
     )
     .expect("BuildKit payload must not decline");
-    assert!(out.contains("failed to solve"), "the failure was dropped:\n{out}");
-    assert!(out.contains("libfoo-dev"), "the failing package was dropped:\n{out}");
+    assert!(
+        out.contains("failed to solve"),
+        "the failure was dropped:\n{out}"
+    );
+    assert!(
+        out.contains("libfoo-dev"),
+        "the failing package was dropped:\n{out}"
+    );
 }
 
 #[test]
@@ -192,15 +219,24 @@ fn ctest_retains_the_failure() {
     // The name used to be dropped: `RE_SUMMARY` required `\s+` before the
     // keyword, and ctest writes `***Failed` with no space, so the pattern only
     // ever matched `Passed`.
-    assert!(out.contains("test_gamma"), "the failing test name was dropped:\n{out}");
-    assert!(out.contains("1 failed"), "the failure count was dropped:\n{out}");
+    assert!(
+        out.contains("test_gamma"),
+        "the failing test name was dropped:\n{out}"
+    );
+    assert!(
+        out.contains("1 failed"),
+        "the failure count was dropped:\n{out}"
+    );
 }
 
 #[test]
 #[ignore = "KNOWN GAP: ctest keeps the failing test name and count but drops the Output: block, so the compile error that caused the failure is still lost"]
 fn ctest_gap_retains_the_output_block() {
     let out = ctest::compress(CTEST, true).expect("ctest must accept its own output");
-    assert!(out.contains("expected ';'"), "the compile error was dropped:\n{out}");
+    assert!(
+        out.contains("expected ';'"),
+        "the compile error was dropped:\n{out}"
+    );
 }
 
 #[test]
@@ -212,8 +248,14 @@ fn gpp_retains_the_errors() {
         &CommandCompressionConfig::default(),
     )
     .expect("g++ payload must not decline");
-    assert!(out.contains("was not declared"), "first error dropped:\n{out}");
-    assert!(out.contains("control reaches end"), "the warning was dropped:\n{out}");
+    assert!(
+        out.contains("was not declared"),
+        "first error dropped:\n{out}"
+    );
+    assert!(
+        out.contains("control reaches end"),
+        "the warning was dropped:\n{out}"
+    );
 }
 
 #[test]
@@ -238,7 +280,10 @@ fn terraform_retains_the_error() {
         &CommandCompressionConfig::default(),
     )
     .expect("terraform payload must not decline");
-    assert!(out.contains("Invalid resource type"), "the error was dropped:\n{out}");
+    assert!(
+        out.contains("Invalid resource type"),
+        "the error was dropped:\n{out}"
+    );
 }
 
 #[test]
@@ -251,8 +296,14 @@ fn terraform_gap_retains_the_error_body() {
         &CommandCompressionConfig::default(),
     )
     .expect("terraform payload must not decline");
-    assert!(out.contains("aws_s3_buckt"), "the offending resource was dropped:\n{out}");
-    assert!(out.contains("main.tf line 30"), "the location was dropped:\n{out}");
+    assert!(
+        out.contains("aws_s3_buckt"),
+        "the offending resource was dropped:\n{out}"
+    );
+    assert!(
+        out.contains("main.tf line 30"),
+        "the location was dropped:\n{out}"
+    );
 }
 
 // --- guards, so the fix cannot silently regress to "never called" -----------

@@ -10,7 +10,7 @@ fn extract_column(line: &str, start: usize, end: usize) -> String {
     line[start..end].trim().to_string()
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -79,7 +79,7 @@ fn looks_like_helm_list_output(output: &str) -> bool {
     output.contains("NAME") && output.contains("NAMESPACE") && output.contains("STATUS")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_list(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -117,21 +117,37 @@ pub fn compress_list(output: &str, _is_stderr: bool) -> Option<String> {
 
         let name = extract_column(line, name_idx, name_bound);
         let ns = if ns_idx > 0 {
-            let ns_bound = if status_idx == 0 { header.len() } else { status_idx };
+            let ns_bound = if status_idx == 0 {
+                header.len()
+            } else {
+                status_idx
+            };
             let rev_idx = header.find("REVISION").unwrap_or(0);
-            let ns_bound = if rev_idx > 0 && rev_idx < ns_bound { rev_idx } else { ns_bound };
+            let ns_bound = if rev_idx > 0 && rev_idx < ns_bound {
+                rev_idx
+            } else {
+                ns_bound
+            };
             extract_column(line, ns_idx, ns_bound)
         } else {
             String::new()
         };
         let status = if status_idx > 0 {
-            let s_bound = if chart_idx == 0 { header.len() } else { chart_idx };
+            let s_bound = if chart_idx == 0 {
+                header.len()
+            } else {
+                chart_idx
+            };
             extract_column(line, status_idx, s_bound)
         } else {
             String::new()
         };
         let chart = if chart_idx > 0 {
-            let c_bound = if app_ver_idx == 0 { header.len() } else { app_ver_idx };
+            let c_bound = if app_ver_idx == 0 {
+                header.len()
+            } else {
+                app_ver_idx
+            };
             extract_column(line, chart_idx, c_bound)
         } else {
             String::new()

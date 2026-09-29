@@ -1,4 +1,4 @@
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -6,10 +6,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     let lines: Vec<&str> = trimmed.lines().collect();
-    
+
     // Check if JSON logs (lines start with {)
     let is_json_logs = lines.iter().any(|line| line.trim().starts_with('{'));
-    
+
     if is_json_logs {
         // Delegate to json_compress for JSON logs
         if let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) {

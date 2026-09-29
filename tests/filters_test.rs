@@ -1,4 +1,4 @@
-use choppa::{Compressor, Config, CompressionMode};
+use choppa::{CompressionMode, Compressor, Config};
 
 #[test]
 fn test_git_status_compression() {
@@ -126,10 +126,12 @@ fn test_redaction_when_compression_disabled() {
     };
     let compressor = Compressor::new(config);
 
-    let result = compressor.compress("test", output, false).expect("redaction should return a safe result");
+    let result = compressor
+        .compress("test", output, false)
+        .expect("redaction should return a safe result");
     assert!(!result.compressed.contains("DO_NOT_RETURN_CANARY"));
     assert_eq!(result.filter_used, "redact");
-        assert!(result.redactions >= 1);
+    assert!(result.redactions >= 1);
 }
 
 #[test]

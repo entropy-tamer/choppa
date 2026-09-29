@@ -1,10 +1,12 @@
 use regex::Regex;
 
 fn looks_like_poetry_install_output(output: &str) -> bool {
-    output.contains("Package operations") || output.contains("Installing") || output.contains("Updating")
+    output.contains("Package operations")
+        || output.contains("Installing")
+        || output.contains("Updating")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -15,7 +17,8 @@ pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
     }
 
     let re_poetry_ops = Regex::new(r"(?i)^Package operations:\s*(.+)").ok()?;
-    let re_poetry_update = Regex::new(r"(?i)^\s*[•·\-]\s+Updating\s+\S+\s+\((.+?)\s*->\s*(.+?)\)").ok()?;
+    let re_poetry_update =
+        Regex::new(r"(?i)^\s*[•·\-]\s+Updating\s+\S+\s+\((.+?)\s*->\s*(.+?)\)").ok()?;
     let re_poetry_install = Regex::new(r"(?i)^\s*[•·\-]\s+Installing\s+(\S+)\s+\((.+?)\)").ok()?;
     let re_poetry_err = Regex::new(r"(?i)^(error|solveprob|could not solve)").ok()?;
 
@@ -90,7 +93,10 @@ pub fn compress_install(output: &str, _is_stderr: bool) -> Option<String> {
             out.push_str(s);
         }
         if installs.len() > MAX_INSTALLS {
-            out.push_str(&format!("\n... and {} more installs", installs.len() - MAX_INSTALLS));
+            out.push_str(&format!(
+                "\n... and {} more installs",
+                installs.len() - MAX_INSTALLS
+            ));
         }
     }
 
@@ -119,7 +125,7 @@ fn looks_like_poetry_show_output(output: &str) -> bool {
     output.contains("name") || output.contains("version") || output.contains("description")
 }
 
-#[must_use] 
+#[must_use]
 pub fn compress_show(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {

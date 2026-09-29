@@ -1,4 +1,4 @@
-#[must_use] 
+#[must_use]
 pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let trimmed = output.trim();
     if trimmed.is_empty() {
@@ -26,23 +26,25 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Strategy / result lines
-        if t == "Fast-forward" ||
-           t.starts_with("Merge made by") ||
-           t.starts_with("Successfully rebased") {
+        if t == "Fast-forward"
+            || t.starts_with("Merge made by")
+            || t.starts_with("Successfully rebased")
+        {
             out.push(t.to_string());
             continue;
         }
 
         // Diffstat summary line: "N file(s) changed, ..."
-        if t.contains("changed") &&
-           (t.contains("insertion") || t.contains("deletion")) {
+        if t.contains("changed") && (t.contains("insertion") || t.contains("deletion")) {
             out.push(t.to_string());
             continue;
         }
 
         // Conflict and auto-merge lines — always keep
-        if t.starts_with("CONFLICT") || t.starts_with("Auto-merging") ||
-           t.starts_with("Automatic merge failed") {
+        if t.starts_with("CONFLICT")
+            || t.starts_with("Auto-merging")
+            || t.starts_with("Automatic merge failed")
+        {
             out.push(t.to_string());
             continue;
         }
@@ -62,12 +64,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         // remote: lines - keep meaningful content (not progress)
         if t.starts_with("remote:") {
             let content = t.trim_start_matches("remote:").trim();
-            if content.is_empty() ||
-               content.starts_with("Enumerating") ||
-               content.starts_with("Counting") ||
-               content.starts_with("Compressing") ||
-               content.starts_with("Total") ||
-               content.starts_with("Resolving deltas") {
+            if content.is_empty()
+                || content.starts_with("Enumerating")
+                || content.starts_with("Counting")
+                || content.starts_with("Compressing")
+                || content.starts_with("Total")
+                || content.starts_with("Resolving deltas")
+            {
                 continue;
             }
             out.push(t.to_string());
