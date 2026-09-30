@@ -33,7 +33,7 @@ const FAILING_PLAY: &str = "\
 PLAY [Choppa fixture probe failure] ********************************************
 
 TASK [A loop task] *************************************************************
-[WARNING]: Host 'localhost' is using the discovered Python interpreter at '/home/kade/ansible/.venv/bin/python3.14', but future installation of another Python interpreter could cause a different interpreter to be discovered. See https://docs.ansible.com/ansible-core/devel/reference_appendices/interpreter_discovery.html for more information.
+[WARNING]: Host 'localhost' is using the discovered Python interpreter at '/home/kade/.venv/bin/python3.14', but future installation of another Python interpreter could cause a different interpreter to be discovered. See https://docs.ansible.com/ansible-core/devel/reference_appendices/interpreter_discovery.html for more information.
 ok: [localhost] => (item=alpha)
 ok: [localhost] => (item=beta)
 
