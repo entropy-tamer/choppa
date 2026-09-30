@@ -387,27 +387,21 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
     }
 
-    // Count passes only when there is no summary to read them from.
+    // Deliberately no pass count when the summary is missing.
     //
-    // Two reasons. The summary is authoritative and already carries the
-    // breakdown. And a marker count over raw lines is wrong anyway: a
-    // `+ Received` header and every `+   "field": value` line in an assertion
-    // diff look exactly like a passing test line once `+` replaces the check
-    // mark, so a run with one real pass reported six.
-    if summary.is_empty() {
-        let passing = lines
-            .iter()
-            .filter(|l| VITEST_PASS_LINE.is_match(l))
-            .count();
-        if passing > 0 {
-            if failures.is_empty() {
-                result.push_str(&format!("{passing} tests passed"));
-            } else {
-                result.push_str(&format!("\n{passing} other tests passed"));
-            }
-        }
-    }
-
+    // The summary is authoritative and carries the breakdown. Without it there
+    // is no way to count passes honestly: `+` is both the normalised check mark
+    // and the diff's added-line marker, so `+ Received` and every
+    // `+   "field": value` in an assertion diff are indistinguishable from a
+    // passing test line. Counting them invents a number, and it invents it in
+    // the direction that stops the developer looking -- a real `| head -25`
+    // truncation of a 2-failed-1-passed run reported "3 other tests passed".
+    //
+    // Saying nothing costs a scan. A wrong count costs the agent its ground
+    // truth, and nothing downstream can tell the two apart: the failure blocks
+    // below are real, so the output reads as a complete report of a run whose
+    // passes it simply has no evidence for. This is the same call as the
+    // coverage guard -- decline rather than fabricate.
     let final_trimmed = result.trim();
     if final_trimmed.is_empty() {
         return None;

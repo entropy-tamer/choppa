@@ -1,0 +1,25 @@
+
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.1 [39m[90m/repo/fixtures[39m
+
+ [31m❯[39m fail.test.ts [2m([22m[2m3 tests[22m[2m | [22m[31m2 failed[39m[2m)[22m[32m 26[2mms[22m[39m
+   [31m❯[39m repro [2m(3)[22m
+[31m     [31m×[31m keeps the assertion body[39m[32m 20[2mms[22m[39m
+[31m     [31m×[31m keeps the stack[39m[32m 3[2mms[22m[39m
+     [32m✓[39m passes[32m 1[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 2 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m fail.test.ts[2m > [22mrepro[2m > [22mkeeps the assertion body
+[31m[1mAssertionError[22m: expected { a: 1, b: 2 } to deeply equal { a: 1, b: 3 }[39m
+
+[32m- Expected[39m
+[31m+ Received[39m
+
+[2m  {[22m
+[2m    "a": 1,[22m
+[32m-   "b": 3,[39m
+[31m+   "b": 2,[39m
+[2m  }[22m
+
+[36m [2m❯[22m fail.test.ts:[2m5:32[22m[39m
+    [90m  3|[39m describe("repro", () => {

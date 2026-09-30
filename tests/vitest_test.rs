@@ -207,6 +207,77 @@ fn diff_plus_lines_are_not_counted_as_passes() {
     );
 }
 
+/// The same regression on a payload with no summary to read from.
+///
+/// The test above cannot see the defect, and that is the point: `vitest5-fail.txt`
+/// is a complete run, so `summary` is non-empty and the marker-count fallback is
+/// never reached. The hazard needs a payload the model cut itself --
+/// `pnpm exec vitest ... 2>&1 | head -25` is one of the commonest shapes in a
+/// real session, and it removes the summary block that would have made the count
+/// honest.
+#[test]
+fn truncated_output_invents_no_pass_count() {
+    let raw = fixture("vitest-truncated-fail.txt");
+    let out = compress(&raw, false).unwrap();
+
+    // The fixture must actually be truncated, or this asserts nothing. A
+    // complete run has no `Tests:` summary and the branch is unreachable.
+    assert!(
+        !raw.contains("Tests:"),
+        "fixture lost its hazard -- it now carries a summary:\n{raw}"
+    );
+
+    // Two `+` diff lines (`+ Received`, `+   "b": 2`) plus one real check-mark
+    // pass, which normalise to three indistinguishable `+` lines.
+    assert!(
+        !out.contains("tests passed"),
+        "invented a pass count from diff markers:\n{out}"
+    );
+
+    // Declining to count is only acceptable if the actionable half survives. A
+    // bare failure with no assertion body is not a better answer than a wrong
+    // number; it is just a quieter wrong one.
+    assert!(
+        out.contains("keeps the assertion body"),
+        "the failure must still be reported:\n{out}"
+    );
+    assert!(
+        out.contains("AssertionError"),
+        "the assertion body must survive:\n{out}"
+    );
+    assert!(
+        out.contains("fail.test.ts:5:32"),
+        "the location must survive:\n{out}"
+    );
+}
+
+/// The same fixture through the public compressor, because a filter that is
+/// never dispatched is indistinguishable from a missing one while its unit
+/// tests stay green.
+#[test]
+fn truncated_output_invents_no_pass_count_through_the_dispatcher() {
+    let raw = fixture("vitest-truncated-fail.txt");
+    let compressor = Compressor::new(Config::default());
+    let result = compressor
+        .compress(
+            "pnpm exec vitest run x.test.ts 2>&1 | head -25",
+            &raw,
+            false,
+        )
+        .expect("the vitest filter should claim this payload");
+
+    assert!(
+        result.filter_used == "vitest",
+        "expected the vitest filter, got {:?}",
+        result.filter_used
+    );
+    assert!(
+        !result.compressed.contains("tests passed"),
+        "invented a pass count through the dispatcher:\n{}",
+        result.compressed
+    );
+}
+
 #[test]
 fn source_frames_are_dropped_but_the_location_is_kept() {
     let out = compress(&fixture("vitest5-fail.txt"), false).unwrap();
