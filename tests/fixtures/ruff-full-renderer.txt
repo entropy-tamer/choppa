@@ -1,0 +1,43 @@
+I001 [*] Import block is un-sorted or un-formatted
+ --> /tmp/ruffrepro_broken.py:1:1
+  |
+1 | / import sys
+2 | | from pathlib import Path
+  | |________________________^
+3 |   HERE = Path(__file__).resolve().parent
+  |
+help: Organize imports
+  |
+2 | from pathlib import Path
+3 +
+4 | HERE = Path(__file__).resolve().parent
+  |
+
+F401 [*] `sys` imported but unused
+ --> /tmp/ruffrepro_broken.py:1:8
+  |
+1 | import sys
+  |        ^^^
+2 | from pathlib import Path
+3 | HERE = Path(__file__).resolve().parent
+  |
+help: Remove unused import: `sys`
+  |
+  - import sys
+1 | from pathlib import Path
+  |
+
+F841 Local variable `default` is assigned to but never used
+  --> /tmp/ruffrepro_broken.py:8:5
+   |
+ 6 |     version = 1
+ 7 |     socket = "x"
+ 8 |     default = 2
+   |     ^^^^^^^
+ 9 |     print(f"{version} socket {socket.name}")
+10 |     return 0
+   |
+help: Remove assignment to unused variable `default`
+
+Found 3 errors.
+[*] 2 fixable with the `--fix` option (1 hidden fix can be enabled with the `--unsafe-fixes` option).

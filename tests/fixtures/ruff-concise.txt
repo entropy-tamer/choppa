@@ -1,0 +1,4 @@
+/tmp/x.py:1:1: F401 `sys` imported but unused
+/tmp/x.py:8:5: F841 Local variable `default` assigned but never used
+
+Found 2 errors.

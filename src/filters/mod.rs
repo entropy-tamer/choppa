@@ -1,3 +1,4 @@
+pub mod absence;
 pub mod ansible;
 pub mod apt;
 pub mod argocd;
@@ -89,6 +90,17 @@ pub fn compress(
     if let Some(result) = apply_command_filter(command, output, is_stderr, config) {
         // Guard against empty strings from command-specific filters
         if result.0.is_empty() {
+            return None;
+        }
+        // An absence claim has to be earned by the payload it came from.
+        //
+        // "no problems" says two very different things depending on whether
+        // the filter understood the run or merely failed to parse it, and the
+        // model cannot tell them apart. Declining is strictly better than
+        // emitting an unearned one: the caller gets the raw text, which is
+        // longer and honest, and the filter name becomes absent rather than
+        // confidently wrong. See `filters::absence`.
+        if absence::is_absence_claim(&result.0) && !absence::claim_is_earned(output) {
             return None;
         }
         return Some(result);

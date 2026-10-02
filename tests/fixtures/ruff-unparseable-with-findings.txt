@@ -1,0 +1,2 @@
+warning: Failed to lint isort-probe.py: No such file or directory (os error 2)
+All checks passed!
