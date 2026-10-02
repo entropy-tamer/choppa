@@ -454,6 +454,52 @@ cargo bench --bench compression_overhead
 cargo bench --bench compression_bench
 ```
 
+## Measured Savings
+
+These are not synthetic. Every number below was produced by replaying **4,000
+real tool payloads** harvested from agent session transcripts, running each one
+through the CLI, and measuring the result.
+
+**62.7% of bytes removed** — 10.44 MB down to 3.89 MB across 4,000 payloads
+(10.4 MB of input, 281 sessions). Per-payload median 64.9%, minimum 13.7%,
+maximum 98.9%. No payload ever grew.
+
+### Token saving, measured rather than estimated
+
+Byte counts alone would only prove the text got shorter. To show the saving is
+real in the currency that actually matters — context window — the same 40
+payloads were sent to four free OpenRouter models with four *different*
+tokenizers, raw and compressed, and the saving read off live
+`usage.prompt_tokens`.
+
+![Token saving tracks byte saving across four tokenizers](images/token-credibility.png)
+
+Token saving (79.4–80.0%) lands within about a point of byte saving (78.0%)
+for every tokenizer. That agreement is the point: the saving is not an artefact
+of one tokenizer's compression of whitespace, and **0 of 160 paired
+measurements got larger**.
+
+### Per-filter effectiveness
+
+![Byte saving by filter](images/per-filter.png)
+
+Filters vary enormously. `git_diff` and `git_log` shed 97%+ of their bytes;
+`sanitize` sheds 36%; `git_branch` sheds 16%. The bulk of real traffic goes
+through `auto_detect` at 61%.
+
+### Honest limitations
+
+Compression is not free, and two real costs are worth stating plainly:
+
+- **Failing test names can be dropped.** On payloads carrying named test
+  failures, 20 of 64 dropped at least one — 48 of 161 named failures (29.8%)
+  did not survive. A run reporting 9 failures can compress to a display of 1.
+  If the exact failing test names matter, read the raw output.
+- **Aggregation hides lines, not counts.** A 234-line build log may become 10
+  lines. Counts are usually preserved in rollups (`126 tests passed`,
+  `by crate: tod-mention/lib(17)`), but a line-level diff of input and output
+  will show many "lost" lines that were in fact summarised.
+
 ## Running Tests
 
 ```bash
@@ -488,4 +534,4 @@ Tests cover:
 
 ## License
 
-[License information to be added]
+MIT — see [LICENSE](LICENSE).

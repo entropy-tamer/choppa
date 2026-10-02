@@ -3,6 +3,12 @@ name = "choppa"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.98.1"
+license = "MIT"
+description = "Compress verbose CLI output into compact, readable summaries"
+repository = "https://git.sly.so/kade/choppa"
+readme = "README.md"
+keywords = ["cli", "compression", "output", "terminal", "filter"]
+categories = ["command-line-utilities", "text-processing"]
 
 [lib]
 name = "choppa"
