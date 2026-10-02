@@ -472,12 +472,21 @@ payloads were sent to four free OpenRouter models with four *different*
 tokenizers, raw and compressed, and the saving read off live
 `usage.prompt_tokens`.
 
-![Token saving tracks byte saving across four tokenizers](images/token-credibility.png)
+![Prompt tokens for the same 40 payloads, with and without choppa](images/token-credibility.png)
 
-Token saving (79.4–80.0%) lands within about a point of byte saving (78.0%)
-for every tokenizer. That agreement is the point: the saving is not an artefact
-of one tokenizer's compression of whitespace, and **0 of 160 paired
-measurements got larger**.
+**191,793 prompt tokens become 39,379** — 79.5% removed, and **0 of 160 paired
+measurements got larger**. The same figure is worth reading a second way,
+because the four rows are the same text priced by four different tokenizers:
+`cohere/north-mini-code` bills 40,677 tokens for it where
+`inclusionai/ling-3.0-flash-sante` bills 51,954, a **1.28× spread on identical
+input**. That spread is wider than the range choppa's saving rate occupies
+across all four models (78.8–80.0%), which is worth knowing before assuming the
+model choice is the free variable.
+
+Per payload the saving is far less uniform than the aggregate: median 62%, range
+6.9–97.9%, and the mean tokens removed (~1,000) is roughly **4× the median**
+(~250). The headline number is carried by a handful of large payloads, not by
+the typical request.
 
 ### Per-filter effectiveness
 
