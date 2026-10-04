@@ -49,6 +49,7 @@ pub mod kubectl_apply;
 pub mod kubectl_describe;
 pub mod kubectl_get;
 pub mod log_pattern;
+pub mod manifest;
 pub mod mypy;
 pub mod node_test;
 pub mod npm_install;
@@ -103,7 +104,10 @@ pub fn compress(
         if absence::is_absence_claim(&result.0) && !absence::claim_is_earned(output) {
             return None;
         }
-        return Some(result);
+        // If the filter shortened the payload without saying so, say so here.
+        // The absence gate above runs first on purpose: it reads `result.0`, and
+        // appending a notice first could change what that gate sees.
+        return Some((manifest::annotate(output, &result.0), result.1));
     }
 
     // Fall back to auto-detection
