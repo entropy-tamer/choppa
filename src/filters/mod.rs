@@ -70,6 +70,7 @@ pub mod terraform;
 pub mod terraform_apply;
 pub mod terraform_init;
 pub mod terraform_plan;
+pub mod opentofu_plan_json;
 pub mod tsc;
 pub mod vitest;
 pub mod yarn;
