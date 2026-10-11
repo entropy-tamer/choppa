@@ -15,20 +15,20 @@ name = "choppa"
 path = "src/lib.rs"
 
 [dependencies]
-serde = { version = "1.0", features = ["derive"], package = "serde", git = "https://git.sly.so/kade/serde" }
-serde_json = { version = "1.0", git = "https://git.sly.so/kade/serde_json" }
-regex = { version = "1.10", git = "https://git.sly.so/kade/regex" }
+serde = {features = ["derive"], package = "serde", git = "https://git.sly.so/kade/serde"}
+serde_json = {git = "https://git.sly.so/kade/serde_json"}
+regex = {git = "https://git.sly.so/kade/regex"}
 lazy_static = "1.4"
-thiserror = { version = "2.0.18", git = "https://git.sly.so/kade/thiserror" }
-tracing = { version = "0.1", package = "tracing", git = "https://git.sly.so/kade/tracing" }
+thiserror = {git = "https://git.sly.so/kade/thiserror"}
+tracing = {package = "tracing", git = "https://git.sly.so/kade/tracing"}
 
 # Smol runtime dependencies
-smol = { version = "2.0.2", package = "smol", git = "https://git.sly.so/kade/smol", optional = true }
-async-executor = { version = "1.14.0", git = "https://git.sly.so/kade/async-executor", optional = true }
-async-io = { version = "2.6.0", git = "https://git.sly.so/kade/async-io", optional = true }
-async-net = { version = "2.0.0", git = "https://git.sly.so/kade/async-net", optional = true }
-futures-lite = { version = "2.6.1", git = "https://git.sly.so/kade/futures-lite", optional = true }
-async-lock = { version = "3.4.2", git = "https://git.sly.so/kade/async-lock", optional = true }
+smol = {package = "smol", git = "https://git.sly.so/kade/smol", optional = true}
+async-executor = {git = "https://git.sly.so/kade/async-executor", optional = true}
+async-io = {git = "https://git.sly.so/kade/async-io", optional = true}
+async-net = {git = "https://git.sly.so/kade/async-net", optional = true}
+futures-lite = {git = "https://git.sly.so/kade/futures-lite", optional = true}
+async-lock = {git = "https://git.sly.so/kade/async-lock", optional = true}
 
 [features]
 default = ["smol-runtime"]
@@ -36,8 +36,8 @@ smol-runtime = ["smol", "async-executor", "async-io", "async-net", "futures-lite
 tokio-runtime = []  # Future issue #637
 
 [dev-dependencies]
-tempfile = { version = "3.27.0", git = "https://git.sly.so/kade/tempfile" }
-criterion = { version = "0.8.2", git = "https://git.sly.so/kade/criterion" }
+tempfile = {git = "https://git.sly.so/kade/tempfile"}
+criterion = {git = "https://git.sly.so/kade/criterion"}
 
 [[bench]]
 name = "filter_benchmarks"
