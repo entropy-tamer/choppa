@@ -276,23 +276,12 @@ printf '...' | choppa-cli --stats "some command"
 
 ---
 
-## Remaining work (see todo for checkboxes)
+## Remaining work
 
-1. Project-local vs global plugin placement decision; currently global
-   (`~/.opencode/plugins/choppa`).
-2. Add plugin options/storage for `enabled`, `threshold`, `skipCommands`, `mode`.
-3. Add a small report command or command transform summarizing compression
-   savings per session.
-4. Reuse shell-pool daemon when present (socket auto-detect) to avoid per-call
-   process spawn (Phase 2).
-5. Compile Choppa to WASM and call in-process (Phase 3; `choppa-wasm.md`).
-6. Update `choppa-adoption-main-actionable.md` success criteria when Phase 2/3
-   land.
-7. Harden binary-output handling using lessons from
-   `r-harness/ACTIONABLE-2026-10-04-binary-tool-output-reaches-foxes.md`.
-8. Track per-filter effectiveness for OpenCode corpus and adjust filters where
-   output grows.
-9. Decide on OpenCore (core) integration if pre-truncation compression proves
-   necessary.
+The remaining TODO list has been moved out of this document into:
 
-When updating, keep this document and the todo in sync.
+`~/.todos/choppa/ACTIONABLE-2026-10-16-opencode-remaining-work.md`
+
+This document now records the working integration only. Track and update status
+items in the todo file; keep this document and that todo in sync when the
+integration changes.
