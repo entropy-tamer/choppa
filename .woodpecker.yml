@@ -1,0 +1,94 @@
+# Woodpecker CI pipeline for the kade den.
+#
+# Image 1.103 ships git, so cargo fetches git dependencies with the CLI
+# (much faster than the builtin fetch) and keeps them in the woodpecker-cargo
+# volume shared across builds.
+#
+# The pact step is a ratchet: the number of crates.io sources may not rise
+# above the recorded baseline. The baseline is this mirror's own migration
+# debt, not compliance -- drop it as dependencies move to git.sly.so.
+
+when:
+  - event: [push, pull_request]
+
+clone:
+  git:
+    image: woodpeckerci/plugin-git
+    settings:
+      depth: 1
+
+steps:
+  pact:
+    image: localhost/kade-rust:1.103
+    pull: false
+    commands:
+      - |
+        set -eu
+        # The measure is the manifest count: the crates.io dependency
+        # declarations this mirror makes. It is uniform across the fleet --
+        # a lock-based measure would compare a workspace's whole resolved
+        # graph against a library's own edges -- and it is the measure the
+        # repoint work actually moves. The baseline is this mirror's own
+        # count at rollout time; it may only fall.
+        count=$(python3 .woodpecker/pact_count.py --measure manifest --quiet)
+        echo "crates.io dependency declarations: $count (baseline ${SLY_PACT_MAX_REGISTRY})"
+        if [ "$count" -gt "${SLY_PACT_MAX_REGISTRY}" ]; then
+          echo "FAIL: crates.io dependency count rose above the recorded baseline"
+          exit 1
+        fi
+    environment:
+      SLY_PACT_MAX_REGISTRY: "1"
+
+  build:
+    image: localhost/kade-rust:1.103
+    pull: false
+    depends_on: [pact]
+    commands:
+      - rustc -V
+      - cargo -V
+      - cargo build --release
+    environment:
+      CARGO_NET_OFFLINE: "false"
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      CARGO_UNSTABLE_HEADSTART: "true"
+
+  test:
+    image: localhost/kade-rust:1.103
+    pull: false
+    depends_on: [build]
+    commands:
+      - cargo test --release
+    environment:
+      CARGO_NET_OFFLINE: "false"
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      CARGO_UNSTABLE_HEADSTART: "true"
+
+  # The forks are mid-migration to edition 2024 and still carry lint debt
+  # from upstream, so -D warnings turns that debt into a red pipeline and
+  # hides the build result. Advisory until each fork is clean. mappy is the
+  # reference implementation: its clippy and fmt steps are blocking.
+  clippy:
+    image: localhost/kade-rust:1.103
+    pull: false
+    depends_on: [test]
+    failure: ignore
+    commands:
+      - cargo clippy --release -- -D warnings
+    environment:
+      CARGO_NET_OFFLINE: "false"
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      CARGO_UNSTABLE_HEADSTART: "true"
+
+  # A fork's formatting drifts from the toolchain's rustfmt; report it
+  # without hiding the build and test result.
+  fmt:
+    image: localhost/kade-rust:1.103
+    pull: false
+    depends_on: [clippy]
+    failure: ignore
+    commands:
+      - cargo fmt --all --check
+    environment:
+      CARGO_NET_OFFLINE: "false"
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      CARGO_UNSTABLE_HEADSTART: "true"
