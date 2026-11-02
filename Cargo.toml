@@ -2,7 +2,7 @@
 name = "choppa"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.98.1"
+rust-version = "1.101.0"
 license = "MIT"
 description = "Compress verbose CLI output into compact, readable summaries"
 repository = "https://git.sly.so/kade/choppa"
