@@ -27,6 +27,22 @@ Choppa takes command output and produces compact summaries:
 | `terraform plan` | Full resource diff | `Plan: 3 to add, 1 to change, 0 to destroy` |
 | `kubectl get pods` | Wide table with many columns | `NAME STATUS RESTARTS AGE` (key columns only) |
 
+## Prior art
+
+The design is not ours. [chop](https://github.com/AgusRdz/chop) (Go, MIT, by
+[@AgusRdz](https://github.com/AgusRdz)) established the shape this crate
+follows: one filter per command family, an auto-detect fallback for everything
+else, a sanity gate that refuses to swallow output, and the argument for
+compressing at the tool-result boundary at all. The overlap is measurable: 60
+of the 77 filter modules in `src/filters/` cover the same commands as chop's,
+under the same names, which is not convergent design.
+
+What is ours is the implementation and the placement. Choppa is a Rust library
+with no process to install and no hook to register: the harness's `shell-pool`
+daemon calls it on the way out of the command that produced the output, so the
+compression happens once, in-process, and never depends on another agent's hook
+contract or version.
+
 ## Architecture
 
 ### Core Pipeline
