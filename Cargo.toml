@@ -18,7 +18,7 @@ path = "src/lib.rs"
 serde = {features = ["derive"], package = "serde", git = "https://git.sly.so/kade/serde"}
 serde_json = {git = "https://git.sly.so/kade/serde_json"}
 regex = {git = "https://git.sly.so/kade/regex"}
-lazy_static = "1.4"
+lazy_static = { git = "https://git.sly.so/kade/lazy_static" }
 thiserror = {git = "https://git.sly.so/kade/thiserror"}
 tracing = {package = "tracing", git = "https://git.sly.so/kade/tracing"}
 
