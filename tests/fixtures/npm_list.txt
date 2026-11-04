@@ -1,5 +1,5 @@
 npm warn Unknown project config "public-hoist-pattern". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
-reynard@0.51.0 /home/kade/reynard
+reynard@0.51.0 /home/dev/reynard
 ├── @changesets/cli@2.30.0
 ├── @commitlint/cli@20.5.0
 ├── @commitlint/config-conventional@20.5.0

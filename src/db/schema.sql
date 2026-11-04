@@ -41,8 +41,8 @@ CREATE INDEX IF NOT EXISTS idx_compression_results_timestamp ON compression_resu
 -- Sample data (for testing)
 INSERT INTO compression_sessions (command, filter, original_size, compressed_size, stripped_bytes, timestamp_utc, cwd, exit_code)
 VALUES
-    ('git status', 'git_status', 1500, 800, 700, '2026-10-06T10:00:00+00:00', '/home/kade/src/r', 0),
-    ('shellcheck cleanup.sh', 'shellcheck', 400, 200, 350, '2026-10-06T10:00:01+00:00', '/home/kade/src/r/packages/coding-agent/src/core/tools/bash-compress.ts', 1);
+    ('git status', 'git_status', 1500, 800, 700, '2026-10-06T10:00:00+00:00', '/home/dev/src/r', 0),
+    ('shellcheck cleanup.sh', 'shellcheck', 400, 200, 350, '2026-10-06T10:00:01+00:00', '/home/dev/src/r/packages/coding-agent/src/core/tools/bash-compress.ts', 1);
 
 -- Migration: create tables if they don't exist (for older installations)
 -- This can be run manually or via a migration script

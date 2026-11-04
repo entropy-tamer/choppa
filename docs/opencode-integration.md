@@ -80,7 +80,7 @@ Notes:
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugins": ["/home/kade/.opencode/plugins/choppa"]
+  "plugins": ["/home/dev/.opencode/plugins/choppa"]
 }
 ```
 

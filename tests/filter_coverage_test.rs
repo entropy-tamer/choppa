@@ -29,7 +29,7 @@ fn selected_filter(command: &str, output: &str) -> Option<String> {
 }
 
 const CTEST: &str = "\
-Test project /home/kade/build
+Test project /home/dev/build
       Start 1: test_alpha
 1/3 Test #1: test_alpha ........................   Passed    0.12 sec
       Start 2: test_beta
@@ -37,8 +37,8 @@ Test project /home/kade/build
       Start 3: test_gamma
 3/3 Test #3: test_gamma .........................***Failed    0.05 sec
 Output:
-/home/kade/src/gamma.c:42:3: error: expected ';' before '}' token
-/home/kade/src/gamma.c:41: warning: unused variable 'x'
+/home/dev/src/gamma.c:42:3: error: expected ';' before '}' token
+/home/dev/src/gamma.c:41: warning: unused variable 'x'
 0% tests passed, 1 tests failed out of 3
 Total Test time (real) = 0.51 sec
 ";
@@ -58,7 +58,7 @@ const CMAKE: &str = "\
 -- The C compiler identification is GNU 13.2.0
 -- Configuring done
 -- Generating done
--- Build files have been written to: /home/kade/build/CMakeCache.txt
+-- Build files have been written to: /home/dev/build/CMakeCache.txt
 CMake Error at CMakeLists.txt:42 (message):
   Could NOT find Vulkan (missing: Vulkan_LIBRARY)
 Call Stack (most recent call first):

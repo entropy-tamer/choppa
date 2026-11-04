@@ -33,7 +33,7 @@ const FAILING_PLAY: &str = "\
 PLAY [Choppa fixture probe failure] ********************************************
 
 TASK [A loop task] *************************************************************
-[WARNING]: Host 'localhost' is using the discovered Python interpreter at '/home/kade/.venv/bin/python3.14', but future installation of another Python interpreter could cause a different interpreter to be discovered. See https://docs.ansible.com/ansible-core/devel/reference_appendices/interpreter_discovery.html for more information.
+[WARNING]: Host 'localhost' is using the discovered Python interpreter at '/home/dev/.venv/bin/python3.14', but future installation of another Python interpreter could cause a different interpreter to be discovered. See https://docs.ansible.com/ansible-core/devel/reference_appendices/interpreter_discovery.html for more information.
 ok: [localhost] => (item=alpha)
 ok: [localhost] => (item=beta)
 
@@ -42,7 +42,7 @@ ok: [localhost]
 
 TASK [A task that really fails] ************************************************
 [ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
-Origin: /home/kade/work/ansible-probe-fail.yml:19:7
+Origin: /home/dev/work/ansible-probe-fail.yml:19:7
 
 17       changed_when: false
 18
@@ -182,7 +182,7 @@ fn the_failure_and_its_payload_survive() {
     );
     assert!(out.contains("[ERROR]: Task failed"), "{out}");
     assert!(
-        out.contains("Origin: /home/kade/work/ansible-probe-fail.yml:19:7"),
+        out.contains("Origin: /home/dev/work/ansible-probe-fail.yml:19:7"),
         "{out}"
     );
 }
@@ -354,9 +354,9 @@ fn it_declines_non_ansible_output() {
 /// the user saw it.
 #[test]
 fn the_banner_is_stripped_from_a_non_ansible_command() {
-    let payload = "=== build start 2026-09-29T10:07:14+02:00 source=/home/kade/.cache/foxbox-pinned-src ===\n";
+    let payload = "=== build start 2026-09-29T10:07:14+02:00 source=/home/dev/.cache/foxbox-pinned-src ===\n";
     let result = compressed(
-        "head -2 /home/kade/work/build.log",
+        "head -2 /home/dev/work/build.log",
         &format!("{BANNER}\n{payload}"),
     );
     assert!(
@@ -437,22 +437,22 @@ fn sanitize_strips_the_banner_but_never_returns_nothing() {
 const MINIMAL_OK: &str = "\
 [WARNING]: You are running the development version of Ansible. You should only run Ansible from \"devel\" if you are modifying the Ansible engine, or trying out features under development. This is a rapidly changing source of code and can become unstable at any point.
 
-Using /home/kade/ansible/ansible.cfg as config file
-otter_den | SUCCESS | rc=0 >>
+Using /home/dev/ansible/ansible.cfg as config file
+web01 | SUCCESS | rc=0 >>
 1001
-otter_den | SUCCESS => {
+web01 | SUCCESS => {
     \"ansible_facts\": {
         \"work_pool_uid\": \"1001\"
     },
     \"changed\": false
 }
-otter_den | SUCCESS | rc=0 >>
+web01 | SUCCESS | rc=0 >>
 HEAD=535a0fe2336b3c31a23957e5c1f3217dade918bb
 MOVED=no
-otter_den | SKIPPED
-otter_den | SUCCESS => {
+web01 | SKIPPED
+web01 | SUCCESS => {
     \"mode\": \"0755\",
-    \"path\": \"/home/kade/.local/bin\"
+    \"path\": \"/home/dev/.local/bin\"
 }
 ";
 
@@ -461,10 +461,10 @@ otter_den | SUCCESS => {
 /// the callback prints, and a filter matching only the bare word declines
 /// every failure in a real deployment.
 const MINIMAL_FAIL: &str = "\
-otter_den | SUCCESS | rc=0 >>
+web01 | SUCCESS | rc=0 >>
 1001
-otter_den | SKIPPED
-otter_den | FAILED! => {
+web01 | SKIPPED
+web01 | FAILED! => {
     \"assertion\": \"work_pool_socket_path == \\\"%t/work-pool/work-pool.sock\\\"\",
     \"changed\": false,
     \"evaluated_to\": false,
@@ -504,9 +504,9 @@ fn the_minimal_fixture_carries_no_default_callback_markers() {
         !MINIMAL_OK.contains("TASK ["),
         "fixture is not minimal-callback shaped"
     );
-    assert!(MINIMAL_OK.contains("otter_den | SUCCESS => {"));
+    assert!(MINIMAL_OK.contains("web01 | SUCCESS => {"));
     assert!(
-        MINIMAL_FAIL.contains("otter_den | FAILED! => {"),
+        MINIMAL_FAIL.contains("web01 | FAILED! => {"),
         "the ! is the shape"
     );
 }
@@ -516,7 +516,7 @@ fn the_minimal_fixture_carries_no_default_callback_markers() {
 #[test]
 fn a_minimal_callback_failure_survives_with_its_payload() {
     let out = compressed("ansible-playbook play.yml -v", MINIMAL_FAIL).compressed;
-    assert!(out.contains("otter_den | FAILED!"), "{out}");
+    assert!(out.contains("web01 | FAILED!"), "{out}");
     assert!(
         out.contains("The unit would bind /nonexistent/work-pool.sock"),
         "the failure message was dropped:\n{out}"
@@ -536,11 +536,11 @@ fn minimal_successes_are_counted_and_command_output_is_kept() {
     assert!(out.contains("4 SUCCESS"), "successes not counted:\n{out}");
     assert!(out.contains("HEAD=535a0fe"), "command stdout lost:\n{out}");
     assert!(
-        out.contains("Using /home/kade/ansible/ansible.cfg"),
+        out.contains("Using /home/dev/ansible/ansible.cfg"),
         "{out}"
     );
     assert!(
-        !out.contains("otter_den | SUCCESS"),
+        !out.contains("web01 | SUCCESS"),
         "status line survived:\n{out}"
     );
     assert!(

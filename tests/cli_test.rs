@@ -3,15 +3,17 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn binary_path() -> PathBuf {
-    // Derive binary path from the test binary's location.
-    // Test binary: target/debug/deps/<test>-<hash>
-    // Main binary: target/debug/choppa-cli
+    // The test binary does not always live in `target/debug/deps`: with a build
+    // script in play cargo can place it under `target/debug/build/<pkg>/<hash>/out`.
+    // Climb from the test binary until a directory holds the CLI itself.
     let exe = std::env::current_exe().expect("failed to get test binary path");
-    let target_dir = exe
-        .parent() // deps/
-        .and_then(|p| p.parent()) // debug/
-        .expect("failed to derive target directory");
-    target_dir.join("choppa-cli")
+    for dir in exe.ancestors().skip(1) {
+        let candidate = dir.join("choppa-cli");
+        if candidate.is_file() {
+            return candidate;
+        }
+    }
+    panic!("failed to locate choppa-cli from {}", exe.display());
 }
 
 #[test]

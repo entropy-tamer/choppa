@@ -349,7 +349,7 @@ fn cargo_test_still_collapses_a_plain_green_run() {
 fn npm_list_parses_the_modern_tree() {
     // npm 7+ draws `├──`, not `+--`. The filter only understood npm 6, so every
     // modern `npm ls` produced an empty dep list and returned None.
-    let out = "r@0.0.3 /home/kade/src/r\n\
+    let out = "r@0.0.3 /home/dev/src/r\n\
                \u{251c}\u{2500}\u{2500} @scope/one@0.1.0 -> ./node_modules/.pnpm/x\n\
                \u{2514}\u{2500}\u{2500} react@19.0.0 -> ./node_modules/.pnpm/y\n";
     let c = npm_list::compress(out, false).expect("should compress");

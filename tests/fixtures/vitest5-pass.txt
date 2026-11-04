@@ -1,5 +1,5 @@
 
-[1m[30m[46m RUN [49m[39m[22m [36mv5.0.1 [39m[90m/home/kade/src/r/packages/coding-agent[39m
+[1m[30m[46m RUN [49m[39m[22m [36mv5.0.1 [39m[90m/home/dev/src/r/packages/coding-agent[39m
 
  [32m✓[39m test/suite/latex-settings.test.ts [2m([22m[2m5 tests[22m[2m)[22m[32m 77[2mms[22m[39m
 
