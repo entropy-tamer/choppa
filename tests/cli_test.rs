@@ -158,3 +158,84 @@ fn test_cli_error_no_command() {
     // Should show error message
     assert!(stderr.contains("Error: command required"));
 }
+
+fn run_cli(args: &[&str], input: &str) -> std::process::Output {
+    let mut child = Command::new(binary_path())
+        .args(args)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("Failed to start choppa-cli");
+    {
+        let stdin = child.stdin.as_mut().expect("Failed to open stdin");
+        stdin
+            .write_all(input.as_bytes())
+            .expect("Failed to write to stdin");
+    }
+    child.wait_with_output().expect("Failed to read output")
+}
+
+#[test]
+fn test_cli_json_returns_exact_bytes() {
+    let docker_images = "REPOSITORY\tTAG\tIMAGE ID\tCREATED\tSIZE\nubuntu\tlatest\tabc123\t2 days ago\t65.4MB\nalpine\t3.14\tdef456\t1 week ago\t5.6MB";
+    let output = run_cli(&["--json", "docker images"], docker_images);
+    assert!(output.status.success());
+    // No trailing LF: the human mode's println! is not part of this contract.
+    assert_eq!(output.stdout.last(), Some(&b'}'));
+
+    let payload: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("JSON mode must emit JSON");
+    assert_eq!(payload["compressed"], true);
+    assert_eq!(payload["original_size"], docker_images.len());
+    assert_eq!(payload["filter"], "docker_images");
+
+    // The human mode adds exactly one LF. Asserting the whole string is the
+    // point: a substring assertion cannot see an appended newline.
+    let human = run_cli(&["docker images"], docker_images);
+    let human_text = String::from_utf8(human.stdout).expect("Invalid UTF-8 in stdout");
+    let expected = human_text.strip_suffix('\n').expect("human mode adds LF");
+    assert_eq!(payload["stdout"], expected);
+}
+
+#[test]
+fn test_cli_json_declines_without_mutation() {
+    let plain = "This is just some random text that doesn't match any filter patterns";
+    let output = run_cli(&["--json", "random command"], plain);
+    assert!(output.status.success());
+    let payload: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("JSON mode must emit JSON");
+    assert_eq!(payload["compressed"], false);
+    assert_eq!(payload["stdout"], plain);
+    assert_eq!(payload["filter"], "");
+    assert_eq!(payload["original_size"], plain.len());
+    assert_eq!(payload["compressed_size"], plain.len());
+}
+
+#[test]
+fn test_cli_json_terminator_keeps_dash_flags_in_the_command() {
+    let output = run_cli(
+        &["--json", "--", "--stats docker images"],
+        "nothing here matches a filter",
+    );
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    let payload: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("JSON mode must emit JSON");
+    assert_eq!(
+        payload["original_size"],
+        "nothing here matches a filter".len()
+    );
+}
+
+#[test]
+fn test_cli_json_counts_decorative_glyphs() {
+    let decorated = "check: ✓ done\n";
+    let output = run_cli(&["--json", "plain command"], decorated);
+    assert!(output.status.success());
+    let payload: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("JSON mode must emit JSON");
+    // The daemon reports this same number from compress_captured. A harness
+    // fallback that reported zero would silently drop the homoglyph signal.
+    assert_eq!(payload["stripped"], 1);
+}

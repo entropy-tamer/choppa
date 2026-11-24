@@ -453,7 +453,14 @@ choppa-cli --stats docker ps < $(docker ps)
 
 # Help
 choppa-cli --help
+
+# Machine-readable output: one JSON object, no trailing newline
+choppa-cli --json -- pnpm exec vitest run test/a.test.ts < output.txt
 ```
+
+The JSON fields are `compressed`, `stdout`, `filter`, `original_size`, `compressed_size` and `stripped`. `stdout` is the exact text to use; `compressed: false` means no filter claimed the input, and `filter` is empty in that case. Flags are parsed only before the first positional argument, so `--` is needed when the command itself begins with a dash.
+
+Reynard uses this mode as its compression fallback when the work-pool daemon is not available. The daemon is still the first host. Both run the same compressor and the same default filters.
 
 ## Running Benchmarks
 
@@ -523,7 +530,7 @@ Compression is not free, and two real costs are worth stating plainly:
 - **Aggregation hides lines, not counts.** A 234-line build log may become 10
   lines. Counts are usually preserved in rollups (`126 tests passed`,
   `by crate: tod-mention/lib(17)`), but a line-level diff of input and output
-  will show many "lost" lines that were in fact summarised.
+  will show many "lost" lines that were in fact summarized.
 
 ## Running Tests
 
