@@ -79,7 +79,7 @@ pub fn compress_s3_ls(output: &str, _is_stderr: bool) -> Option<String> {
             let entry = prefixes.entry(prefix.to_string()).or_default();
             entry.count += 1;
             entry.total_size += size;
-            if !prefix_order.contains(&prefix.to_string()) {
+            if !prefix_order.iter().any(|i| i == prefix) {
                 prefix_order.push(prefix.to_string());
             }
         } else {
@@ -141,37 +141,36 @@ pub fn compress_ec2_describe(output: &str, _is_stderr: bool) -> Option<String> {
         return None;
     }
 
-    if let Ok(data) = serde_json::from_str::<serde_json::Value>(trimmed) {
-        if let Some(reservations) = data.get("Reservations").and_then(|v| v.as_array()) {
-            let mut lines = Vec::new();
-            for r in reservations {
-                if let Some(res) = r.as_object() {
-                    if let Some(instances) = res.get("Instances").and_then(|v| v.as_array()) {
-                        for inst in instances {
-                            if let Some(i) = inst.as_object() {
-                                let id = i.get("InstanceId").and_then(|v| v.as_str()).unwrap_or("");
-                                let itype =
-                                    i.get("InstanceType").and_then(|v| v.as_str()).unwrap_or("");
-                                let state = i
-                                    .get("State")
-                                    .and_then(|v| v.as_object())
-                                    .and_then(|v| v.get("Name"))
-                                    .and_then(|v| v.as_str())
-                                    .unwrap_or("");
-                                let name = extract_name_tag(i);
-                                lines.push(format!("{id}  {state}  {itype}  {name}"));
-                            }
-                        }
+    if let Ok(data) = serde_json::from_str::<serde_json::Value>(trimmed)
+        && let Some(reservations) = data.get("Reservations").and_then(|v| v.as_array())
+    {
+        let mut lines = Vec::new();
+        for r in reservations {
+            if let Some(res) = r.as_object()
+                && let Some(instances) = res.get("Instances").and_then(|v| v.as_array())
+            {
+                for inst in instances {
+                    if let Some(i) = inst.as_object() {
+                        let id = i.get("InstanceId").and_then(|v| v.as_str()).unwrap_or("");
+                        let itype = i.get("InstanceType").and_then(|v| v.as_str()).unwrap_or("");
+                        let state = i
+                            .get("State")
+                            .and_then(|v| v.as_object())
+                            .and_then(|v| v.get("Name"))
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("");
+                        let name = extract_name_tag(i);
+                        lines.push(format!("{id}  {state}  {itype}  {name}"));
                     }
                 }
             }
-
-            if lines.is_empty() {
-                return Some("No instances found".to_string());
-            }
-            let header = format!("EC2 Instances ({}):", lines.len());
-            return Some(format!("{}\n{}", header, lines.join("\n")));
         }
+
+        if lines.is_empty() {
+            return Some("No instances found".to_string());
+        }
+        let header = format!("EC2 Instances ({}):", lines.len());
+        return Some(format!("{}\n{}", header, lines.join("\n")));
     }
 
     if let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) {
@@ -184,16 +183,15 @@ pub fn compress_ec2_describe(output: &str, _is_stderr: bool) -> Option<String> {
 fn extract_name_tag(instance: &serde_json::Map<String, serde_json::Value>) -> String {
     if let Some(tags) = instance.get("Tags").and_then(|v| v.as_array()) {
         for tag in tags {
-            if let Some(t) = tag.as_object() {
-                if let Some(key) = t.get("Key").and_then(|v| v.as_str()) {
-                    if key == "Name" {
-                        return t
-                            .get("Value")
-                            .and_then(|v| v.as_str())
-                            .unwrap_or("(no name)")
-                            .to_string();
-                    }
-                }
+            if let Some(t) = tag.as_object()
+                && let Some(key) = t.get("Key").and_then(|v| v.as_str())
+                && key == "Name"
+            {
+                return t
+                    .get("Value")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("(no name)")
+                    .to_string();
             }
         }
     }

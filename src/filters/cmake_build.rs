@@ -143,11 +143,11 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             } else {
                 warnings.last_mut()
             };
-            if let Some(slot) = slot {
-                if let Some(msg) = caps.get(4).map(|m| m.as_str()).filter(|m| !m.is_empty()) {
-                    slot.push(' ');
-                    slot.push_str(msg);
-                }
+            if let Some(slot) = slot
+                && let Some(msg) = caps.get(4).map(|m| m.as_str()).filter(|m| !m.is_empty())
+            {
+                slot.push(' ');
+                slot.push_str(msg);
             }
         } else if was_diag && indented {
             // Continuation of the preceding `CMake Error at` block. Appended to

@@ -215,10 +215,10 @@ static MINIMAL_STATUSES: &[&str] = &[
 /// The status this line reports, if it reports one.
 fn status_of(line: &str) -> Option<&'static str> {
     for name in STATUSES {
-        if let Some(rest) = line.strip_prefix(name) {
-            if rest.starts_with(':') {
-                return Some(name);
-            }
+        if let Some(rest) = line.strip_prefix(name)
+            && rest.starts_with(':')
+        {
+            return Some(name);
         }
     }
     None

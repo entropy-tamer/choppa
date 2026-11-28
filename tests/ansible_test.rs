@@ -354,7 +354,8 @@ fn it_declines_non_ansible_output() {
 /// the user saw it.
 #[test]
 fn the_banner_is_stripped_from_a_non_ansible_command() {
-    let payload = "=== build start 2026-09-29T10:07:14+02:00 source=/home/dev/.cache/foxbox-pinned-src ===\n";
+    let payload =
+        "=== build start 2026-09-29T10:07:14+02:00 source=/home/dev/.cache/foxbox-pinned-src ===\n";
     let result = compressed(
         "head -2 /home/dev/work/build.log",
         &format!("{BANNER}\n{payload}"),
@@ -535,10 +536,7 @@ fn minimal_successes_are_counted_and_command_output_is_kept() {
     let out = compressed("ansible-playbook play.yml -v", MINIMAL_OK).compressed;
     assert!(out.contains("4 SUCCESS"), "successes not counted:\n{out}");
     assert!(out.contains("HEAD=535a0fe"), "command stdout lost:\n{out}");
-    assert!(
-        out.contains("Using /home/dev/ansible/ansible.cfg"),
-        "{out}"
-    );
+    assert!(out.contains("Using /home/dev/ansible/ansible.cfg"), "{out}");
     assert!(
         !out.contains("web01 | SUCCESS"),
         "status line survived:\n{out}"

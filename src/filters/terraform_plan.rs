@@ -104,11 +104,9 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         }
 
         // Capture changed attributes within resource block
-        if in_resource {
-            if let Some(caps) = re_tf_changed_attr.captures(line) {
-                changed_attrs.push(format!("    ~ {}", caps[1].trim()));
-                continue;
-            }
+        if in_resource && let Some(caps) = re_tf_changed_attr.captures(line) {
+            changed_attrs.push(format!("    ~ {}", caps[1].trim()));
+            continue;
         }
 
         // Capture errors/warnings

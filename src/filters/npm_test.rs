@@ -148,15 +148,15 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     if !found_summary {
         for line in &lines {
             let trimmed = line.trim();
-            if trimmed.contains("passing") {
-                if let Some(caps) = RE_MOCHA_PASSING.captures(trimmed) {
-                    total_passed = caps[1].parse().unwrap_or(0);
-                }
+            if trimmed.contains("passing")
+                && let Some(caps) = RE_MOCHA_PASSING.captures(trimmed)
+            {
+                total_passed = caps[1].parse().unwrap_or(0);
             }
-            if trimmed.contains("failing") {
-                if let Some(caps) = RE_MOCHA_FAILING.captures(trimmed) {
-                    total_failed = caps[1].parse().unwrap_or(0);
-                }
+            if trimmed.contains("failing")
+                && let Some(caps) = RE_MOCHA_FAILING.captures(trimmed)
+            {
+                total_failed = caps[1].parse().unwrap_or(0);
             }
         }
     }

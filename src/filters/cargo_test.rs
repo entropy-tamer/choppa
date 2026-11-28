@@ -115,21 +115,21 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             pending_diag = Some((caps[1].to_string(), caps[3].to_string()));
             continue;
         }
-        if let Some((_, _)) = pending_diag {
-            if let Some(caps) = RE_CARGO_TEST_DIAG_LOC.captures(trimmed) {
-                let loc = format!("{}:{}", &caps[1], &caps[2]);
-                build_diags.push((
-                    pending_diag
-                        .as_ref()
-                        .map_or_else(String::new, |p| p.0.clone()),
-                    pending_diag
-                        .as_ref()
-                        .map_or_else(String::new, |p| p.1.clone()),
-                    loc,
-                ));
-                pending_diag = None;
-                continue;
-            }
+        if let Some((_, _)) = pending_diag
+            && let Some(caps) = RE_CARGO_TEST_DIAG_LOC.captures(trimmed)
+        {
+            let loc = format!("{}:{}", &caps[1], &caps[2]);
+            build_diags.push((
+                pending_diag
+                    .as_ref()
+                    .map_or_else(String::new, |p| p.0.clone()),
+                pending_diag
+                    .as_ref()
+                    .map_or_else(String::new, |p| p.1.clone()),
+                loc,
+            ));
+            pending_diag = None;
+            continue;
         }
         if pending_diag.is_some() {
             let prev = pending_diag.take();

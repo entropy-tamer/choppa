@@ -198,12 +198,12 @@ impl Compressor {
         // this command entirely" -- the latter is what `disabled_commands`
         // already does, and having one control silently mean the other is the
         // kind of surprise a toggle exists to avoid.
-        if let Some((_, name)) = &filter_result {
-            if !self.config.is_filter_enabled(name) {
-                filter_result = crate::filters::auto_detect::compress(&filter_input, is_stderr)
-                    .filter(|c| !c.is_empty())
-                    .map(|c| (c, "auto_detect".to_string()));
-            }
+        if let Some((_, name)) = &filter_result
+            && !self.config.is_filter_enabled(name)
+        {
+            filter_result = crate::filters::auto_detect::compress(&filter_input, is_stderr)
+                .filter(|c| !c.is_empty())
+                .map(|c| (c, "auto_detect".to_string()));
         }
 
         let duration = start.elapsed();

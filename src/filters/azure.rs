@@ -23,26 +23,25 @@ pub fn compress_generic(output: &str, _is_stderr: bool) -> Option<String> {
 }
 
 fn extract_az_state(obj: &serde_json::Value) -> String {
-    if let Some(ps) = obj.get("powerState").and_then(|v| v.as_str()) {
-        if !ps.is_empty() {
-            return ps.to_string();
-        }
+    if let Some(ps) = obj.get("powerState").and_then(|v| v.as_str())
+        && !ps.is_empty()
+    {
+        return ps.to_string();
     }
-    if let Some(ps) = obj.get("provisioningState").and_then(|v| v.as_str()) {
-        if !ps.is_empty() {
-            return ps.to_string();
-        }
+    if let Some(ps) = obj.get("provisioningState").and_then(|v| v.as_str())
+        && !ps.is_empty()
+    {
+        return ps.to_string();
     }
-    if let Some(iv) = obj.get("instanceView").and_then(|v| v.as_object()) {
-        if let Some(statuses) = iv.get("statuses").and_then(|v| v.as_array()) {
-            for s in statuses {
-                if let Some(st) = s.as_object() {
-                    if let Some(code) = st.get("code").and_then(|v| v.as_str()) {
-                        if code.starts_with("PowerState/") {
-                            return code.trim_start_matches("PowerState/").to_string();
-                        }
-                    }
-                }
+    if let Some(iv) = obj.get("instanceView").and_then(|v| v.as_object())
+        && let Some(statuses) = iv.get("statuses").and_then(|v| v.as_array())
+    {
+        for s in statuses {
+            if let Some(st) = s.as_object()
+                && let Some(code) = st.get("code").and_then(|v| v.as_str())
+                && code.starts_with("PowerState/")
+            {
+                return code.trim_start_matches("PowerState/").to_string();
             }
         }
     }

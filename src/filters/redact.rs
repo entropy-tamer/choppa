@@ -175,12 +175,11 @@ fn redact_env_list(value: &serde_json::Value) -> serde_json::Value {
         let new_arr: Vec<serde_json::Value> = arr
             .iter()
             .map(|item| {
-                if let serde_json::Value::String(s) = item {
-                    if let Some((key, _)) = s.split_once('=') {
-                        if is_sensitive_key(key) {
-                            return serde_json::Value::String(format!("{key}=[REDACTED]"));
-                        }
-                    }
+                if let serde_json::Value::String(s) = item
+                    && let Some((key, _)) = s.split_once('=')
+                    && is_sensitive_key(key)
+                {
+                    return serde_json::Value::String(format!("{key}=[REDACTED]"));
                 }
                 item.clone()
             })

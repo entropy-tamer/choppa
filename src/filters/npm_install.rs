@@ -108,7 +108,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
         // Capture audit info
         if RE_AUDIT_CLEAN.is_match(trimmed) {
-            audit_line = String::new();
+            audit_line.clear();
             continue;
         }
         if RE_AUDIT_ISSUES.is_match(trimmed) {

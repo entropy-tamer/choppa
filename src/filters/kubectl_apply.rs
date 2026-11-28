@@ -49,15 +49,15 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
     let mut out = Vec::new();
     for action in &["created", "configured", "replaced", "unchanged", "deleted"] {
-        if let Some(resources) = groups.get(*action) {
-            if !resources.is_empty() {
-                out.push(format!(
-                    "{}({}): {}",
-                    action,
-                    resources.len(),
-                    resources.join(", ")
-                ));
-            }
+        if let Some(resources) = groups.get(*action)
+            && !resources.is_empty()
+        {
+            out.push(format!(
+                "{}({}): {}",
+                action,
+                resources.len(),
+                resources.join(", ")
+            ));
         }
     }
 

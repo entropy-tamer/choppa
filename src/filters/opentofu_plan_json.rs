@@ -45,14 +45,13 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let value: Value = serde_json::from_str(trimmed).ok()?;
     let actions = if let Some(arr) = value.as_array() {
         arr.clone()
-    } else if let Some(obj) = value.as_object() {
+    } else {
+        let obj = value.as_object()?;
         // Some formats wrap actions under "planned_values" or similar; try to find array
         obj.get("planned_actions")
             .and_then(|v| v.as_array())
             .cloned()
             .unwrap_or_else(|| vec![value])
-    } else {
-        return None;
     };
 
     let mut summary_add = 0usize;
@@ -69,7 +68,7 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
             .get("change")
             .and_then(|c| c.get("actions"))
             .and_then(|a| a.as_array())
-            .and_then(|arr| arr.get(0))
+            .and_then(|arr| arr.first())
             .and_then(|v| v.as_str())
             .unwrap_or("");
 

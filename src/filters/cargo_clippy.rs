@@ -201,10 +201,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
 
         // Help/note lines - extract lint name if present
         if RE_CLIPPY_HELP_NOTE.is_match(trimmed) {
-            if let Some(ref mut c) = current {
-                if let Some(caps) = RE_CLIPPY_LINT_NAME.captures(trimmed) {
-                    c.lint = caps[1].to_string();
-                }
+            if let Some(ref mut c) = current
+                && let Some(caps) = RE_CLIPPY_LINT_NAME.captures(trimmed)
+            {
+                c.lint = caps[1].to_string();
             }
             continue;
         }
