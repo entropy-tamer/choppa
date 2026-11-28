@@ -36,6 +36,8 @@ const DISCLOSURES: &[&str] = &[
     "omitted",
     "elided",
     "truncated",
+    "frames collapsed",
+    "failures collapsed",
     "... (",
 ];
 

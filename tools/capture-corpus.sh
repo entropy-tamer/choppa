@@ -127,6 +127,10 @@ emit shellcheck-scripts   "$R_HOME" "shellcheck packages/coding-agent/scripts/gi
 emit cmake-configure-tod  "$TOD"    "cmake --version 2>&1 | head -20"
 
 # ---------------------------------------------------------------- auto-detect fodder
+emit progress-nsys-export  "$CHOPPA_HOME" "cat tests/fixtures/nsys-export-events-from-session.txt"
+emit progress-nsys-profile "$CHOPPA_HOME" "cat tests/fixtures/nsys-profile-smoke-from-session.txt"
+emit vitest-flake-runs    "$CHOPPA_HOME" "cat tests/fixtures/vitest-repeated-failure-from-session.txt"
+emit vitest-second-pass   "$CHOPPA_HOME" "cat tests/fixtures/vitest-failure-only-second-pass.txt"
 emit ls-home              "$HOME"   "ls -la"
 emit find-src             "$CHOPPA_HOME" "find src -name '*.rs' -exec wc -l {} +"
 emit du-ansible           "$ANSIBLE" "du -ah . 2>/dev/null | sort -rh | head -60"

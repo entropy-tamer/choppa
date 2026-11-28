@@ -1,0 +1,16 @@
+# Migration runbook
+
+The export step prints a bar while it runs. A captured example follows:
+
+```
+Processing 6590405 events:
+[1%                                                                            ][2%                                                                            ]
+```
+
+Keep this line when summarizing the runbook: the bar is documentation, not live progress.
+
+## After the export
+
+- verify the sqlite file
+- check the response
+- file the result under the capture directory

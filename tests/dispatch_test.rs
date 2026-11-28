@@ -17,6 +17,7 @@
 //! and not command *invocation form*.
 
 use choppa::filters::{has_program, has_subcommand, has_subcommand_deep, program_args};
+use choppa::{Compressor, Config};
 
 /// Dispatch used to drop these on the floor entirely.
 #[test]
@@ -138,4 +139,26 @@ fn regression_sudo_cargo_build() {
         Some("build")
     );
     assert!(has_subcommand("sudo cargo build", "cargo", "build"));
+}
+
+/// A scrubber reached through the fallback is still a scrubber. The real
+/// capture arrived through `ssh`, so a filter keyed on `nsys` would never see
+/// it; the assert is on the result, not on the selector helper.
+#[test]
+fn progress_fixture_is_reached_through_ssh_and_bare_command() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/nsys-export-events-from-session.txt");
+    let raw = std::fs::read_to_string(path).expect("fixture");
+    let compressor = Compressor::new(Config::default());
+    for command in [
+        "ssh mesh-host 'nsys export --type=sqlite -o /x/trace.sqlite /x/trace.nsys-rep'",
+        "nsys export --type=sqlite -o /x/trace.sqlite /x/trace.nsys-rep",
+    ] {
+        let result = compressor
+            .compress(command, &raw, false)
+            .unwrap_or_else(|| panic!("no compression for {command}"));
+        assert_eq!(result.filter_used, "auto_detect", "{command}");
+        assert!(result.compressed.contains("100%"), "{command}");
+        assert!(result.compressed.len() * 2 < raw.len(), "{command}");
+    }
 }

@@ -550,3 +550,54 @@ And also revisit the ansible role.
          be declined"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Failure-only captures from a real session
+// ---------------------------------------------------------------------------
+
+#[test]
+fn four_flaky_runs_keep_one_full_failure_and_state_the_collapse() {
+    let raw = fixture("vitest-repeated-failure-from-session.txt");
+    assert_eq!(raw.matches("AssertionError").count(), 4, "fixture hazard");
+    let result = Compressor::new(Config::default())
+        .compress(
+            "pnpm exec vitest run test/unit/tier-promotion-integration.test.ts",
+            &raw,
+            false,
+        )
+        .expect("a failure-only capture must be claimed");
+    let out = &result.compressed;
+    assert_eq!(result.filter_used, "vitest");
+    assert_eq!(out.matches("AssertionError").count(), 1, "{out}");
+    assert!(out.contains("failures collapsed"), "{out}");
+    assert!(out.contains("Expected: >= 1"), "diff was dropped: {out}");
+    assert!(out.contains("405|"), "only location was dropped: {out}");
+    assert!(!out.contains("Test Files:"), "summary invented: {out}");
+    assert!(!out.contains("Tests:"), "summary invented: {out}");
+    assert!(!has_non_ascii(out), "output is not ASCII: {out:?}");
+    assert!(out.len() < raw.len());
+}
+
+#[test]
+fn an_already_compressed_failure_capture_is_not_chopped_again() {
+    let raw = fixture("vitest-failure-only-second-pass.txt");
+    let result = Compressor::new(Config::default())
+        .compress(
+            "grep -n 'FAIL|AssertionError' out.txt | head -12",
+            &raw,
+            false,
+        )
+        .expect("a failure-only capture must be claimed");
+    let out = &result.compressed;
+    // By-output claims travel through `auto_detect`, which reports its own
+    // name; the named `vitest` claim is covered by the run above.
+    assert_eq!(result.filter_used, "auto_detect");
+    assert_eq!(
+        out.matches("AssertionError").count(),
+        raw.matches("AssertionError").count(),
+        "{out}"
+    );
+    assert!(out.contains("... 4 lines hidden ..."), "{out}");
+    assert!(!out.contains("Test Files:"), "summary invented: {out}");
+    assert!(!has_non_ascii(out), "output is not ASCII: {out:?}");
+}

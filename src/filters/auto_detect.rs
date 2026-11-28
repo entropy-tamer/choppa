@@ -51,6 +51,12 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
         return Some(result);
     }
 
+    // Progress bars: repeated frames on one line are noise, but the text
+    // around them is the reason the command was run. See `filters::progress`.
+    if let Some(result) = crate::filters::progress::compress(trimmed) {
+        return Some(result);
+    }
+
     // Log detection
     if looks_like_log(&lines) {
         return Some(compress_log(&lines));
@@ -67,10 +73,10 @@ fn try_json_compress(output: &str) -> Option<String> {
     }
 
     // Check if it looks like JSON
-    if trimmed.starts_with('{') || trimmed.starts_with('[') {
-        if let Ok(parsed) = serde_json::from_str::<serde_json::Value>(trimmed) {
-            return Some(json_compress::compress_json(parsed));
-        }
+    if (trimmed.starts_with('{') || trimmed.starts_with('['))
+        && let Ok(parsed) = serde_json::from_str::<serde_json::Value>(trimmed)
+    {
+        return Some(json_compress::compress_json(parsed));
     }
 
     None

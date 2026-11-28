@@ -1,0 +1,6 @@
+/home/ops/capture/varloop-gguf/build-master/bin/llama-server: error while loading shared libraries: libllama-server-impl.so: file too short
+Collecting data...
+Generating '/tmp/nsys-kade/nsys-report-75f0.qdstrm'
+[1/1] [0%                          ] smoke.nsys-rep[1/1] [0%                          ] smoke.nsys-rep[1/1] [1%                          ] smoke.nsys-rep[1/1] [2%                          ] smoke.nsys-rep[1/1] [5%                          ] smoke.nsys-rep[1/1] [==19%                       ] smoke.nsys-rep[1/1] [==20%                       ] smoke.nsys-rep[1/1] [=======38%                  ] smoke.nsys-rep[1/1] [=======39%                  ] smoke.nsys-rep[1/1] [=======================96%  ] smoke.nsys-rep[1/1] [========================98% ] smoke.nsys-rep[1/1] [========================100%] smoke.nsys-rep[1/1] [========================100%] smoke.nsys-rep
+Generated:
+	/home/ops/capture/nsys/smoke.nsys-rep

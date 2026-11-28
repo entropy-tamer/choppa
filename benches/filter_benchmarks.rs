@@ -31,10 +31,18 @@ fn bench_compression(c: &mut Criterion) {
     });
 }
 
+fn bench_progress_frames(c: &mut Criterion) {
+    let output = include_str!("../tests/fixtures/nsys-export-events-from-session.txt");
+    c.bench_function("progress_frames", |b| {
+        b.iter(|| choppa::filters::progress::compress(black_box(output)));
+    });
+}
+
 criterion_group!(
     benches,
     bench_auto_detect,
     bench_json_compress,
-    bench_compression
+    bench_compression,
+    bench_progress_frames
 );
 criterion_main!(benches);

@@ -138,6 +138,19 @@ static VITEST_START_AT: LazyLock<Regex> =
 static VITEST_SKIP_LINE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*-\s+\S").expect("skip line"));
 
+/// A failure-only capture reached through `grep | head`: an assertion and its
+/// diff, with no summary and often with a harness run separator between
+/// repeats. These are the lines that were being lost to `auto_detect`.
+static VITEST_ASSERTION: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^\s*(AssertionError|Error)\b").expect("assertion line"));
+static VITEST_DIFF_LINE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^\s*[+-]\s+(Expected|Received):").expect("diff line"));
+static VITEST_RUN_SEPARATOR: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^\s*---\s*end run \d+\s*---\s*$").expect("run separator"));
+static VITEST_HIDDEN_MARKER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?m)^\s*\.\.\. \d+ lines hidden \.\.\.\s*$").expect("hidden marker")
+});
+
 /// Is this line one the filter either keeps or knowingly drops?
 ///
 /// This mirrors the assembly below line for line. A line that is none of these
@@ -163,6 +176,10 @@ fn is_accounted_line(line: &str, in_failure: bool) -> bool {
         || VITEST_PASS_LINE.is_match(line)
         || VITEST_FAIL_LINE.is_match(line)
         || VITEST_SKIP_LINE.is_match(line)
+        || VITEST_ASSERTION.is_match(line)
+        || VITEST_DIFF_LINE.is_match(line)
+        || VITEST_RUN_SEPARATOR.is_match(line)
+        || VITEST_HIDDEN_MARKER.is_match(line)
 }
 
 /// Track whether the cursor is inside a failure block, using the same
@@ -189,6 +206,90 @@ fn looks_like_vitest(output: &str) -> bool {
     VITEST_PATTERN.is_match(&cleaned)
 }
 
+/// Two `FAIL` headers and an assertion, with no summary to summarise.
+///
+/// A document quoting a single failure would also contain those lines, so the
+/// second header is the floor: an agent that piped four flaky runs through
+/// `head` has four, and a note has none or one.
+fn looks_like_failure_capture(output: &str) -> bool {
+    if VITEST_SUMMARY.is_match(output) {
+        return false;
+    }
+    let lines: Vec<&str> = output.lines().collect();
+    let fails = lines
+        .iter()
+        .filter(|line| VITEST_FAIL_HEADER.is_match(line))
+        .count();
+    fails >= 2 && lines.iter().any(|line| VITEST_ASSERTION.is_match(line))
+}
+
+/// Typographic dashes are punctuation, not status glyphs, so the shared
+/// stripper leaves them alone. A failure capture is promised as ASCII by the
+/// test suite; folding them here keeps the promise without changing the
+/// meaning of a test name.
+fn ascii_fold(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            if c == '\u{2014}' || c == '\u{2013}' {
+                '-'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+/// Preserve a failure-only capture. Nothing is inferred: no summary is
+/// invented and every line survives unless it is an exact repeat of a whole
+/// run, in which case the count is stated.
+fn compress_failure_capture(lines: &[&str]) -> Option<String> {
+    if !crate::filters::coverage::may_summarise(lines, account_for()) {
+        return None;
+    }
+
+    let mut segments: Vec<Vec<String>> = vec![Vec::new()];
+    let mut separators: Vec<String> = Vec::new();
+    for line in lines {
+        if VITEST_RUN_SEPARATOR.is_match(line) {
+            separators.push((*line).to_string());
+            segments.push(Vec::new());
+        } else if let Some(last) = segments.last_mut() {
+            last.push((*line).to_string());
+        }
+    }
+
+    // A trailing separator leaves an empty tail segment; it is not a run.
+    segments.retain(|segment| !segment.is_empty());
+    let identical = segments.len() >= 2 && segments.iter().all(|s| s == &segments[0]);
+    let kept = if identical {
+        let mut out = segments[0].clone();
+        if let Some(sep) = separators.first() {
+            out.push(sep.clone());
+        }
+        out.push(format!(
+            "[choppa: {} failures collapsed; showing one]",
+            segments.len() - 1
+        ));
+        out
+    } else {
+        let mut out = Vec::new();
+        for (index, segment) in segments.iter().enumerate() {
+            out.extend(segment.iter().cloned());
+            if let Some(sep) = separators.get(index) {
+                out.push(sep.clone());
+            }
+        }
+        out
+    };
+
+    let mut text = ascii_fold(&kept.join("\n"));
+    if kept.last().is_some_and(|line| line.ends_with('\n')) {
+        text.push('\n');
+    }
+    let out = text.trim().to_string();
+    if out.is_empty() { None } else { Some(out) }
+}
+
 /// Normalise a captured line for summary use: collapse runs of whitespace.
 ///
 /// The summary line is colourised and padded in Vitest 5, so after ANSI removal
@@ -209,6 +310,10 @@ pub fn compress(output: &str, _is_stderr: bool) -> Option<String> {
     let cleaned = strip_homoglyphs(trimmed);
 
     if !looks_like_vitest(&cleaned) {
+        if looks_like_failure_capture(&cleaned) {
+            let lines: Vec<&str> = cleaned.lines().collect();
+            return compress_failure_capture(&lines);
+        }
         return None;
     }
 
