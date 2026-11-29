@@ -1,0 +1,5 @@
+=== build (-j4) ===
+cargo build --release --locked --bin tod-flow
+  Updating git repository `https://git.example.invalid/kade/serde`
+  Compiling serde v1.0.0 (https://git.example.invalid/kade/serde#abc12345)
+    Finished `release` profile [optimized] target(s) in 4.21s

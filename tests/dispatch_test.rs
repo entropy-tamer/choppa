@@ -162,3 +162,83 @@ fn progress_fixture_is_reached_through_ssh_and_bare_command() {
         assert!(result.compressed.len() * 2 < raw.len(), "{command}");
     }
 }
+
+/// The success fact must remain the last non-empty line after compression.
+///
+/// Verbatim capture from the 2026-09-27 pytest session (tool result
+/// `233cba53`): five `[n%]` frames immediately followed by `326 passed in
+/// 7.10s`. A filter that collapses the frames but swallows the adjacent
+/// terminal line leaves the model re-reading the log to find out it passed.
+/// The assertion is on position and exact text, not a substring that would
+/// also hold if the line moved into the elided middle.
+#[test]
+fn pytest_success_line_survives_as_the_tail() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/pytest-pass-after-progress-from-session.txt");
+    let raw = std::fs::read_to_string(path).expect("fixture");
+    let success = "326 passed in 7.10s";
+    assert_eq!(
+        raw.lines().last(),
+        Some(success),
+        "fixture must carry the hazard verbatim"
+    );
+
+    let compressor = Compressor::new(Config::default());
+    // A short payload is declined outright: `compress` returns None and the
+    // harness passes the raw text through. The invariant still holds — whatever
+    // reaches the model, the success fact must be the terminal line. Asserting
+    // that on both paths keeps this a guard for future filter changes.
+    let out = compressor
+        .compress("python3 -m pytest tests/ -q", &raw, false)
+        .map(|result| result.compressed)
+        .unwrap_or_else(|| raw.clone());
+    let tail = out
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .expect("non-empty tail");
+    assert_eq!(tail, success, "success fact must remain the terminal line");
+    assert!(
+        !out.contains("chars truncated"),
+        "the terminal line must not be pushed into an elided middle"
+    );
+}
+
+/// A success sub-result deeper than the ten-line tail window must survive.
+///
+/// Verbatim capture from the 2026-11-07 session (tool result
+/// `chatcmpl-tool-b97acf06060cc3f6`, original 35-line tool result
+/// `chatcmpl-tool-90fd2d391f7497d3`). `OK - demo verified` is the outcome of
+/// the demo check but sits thirteen lines into the output; `compress_plain_text`
+/// currently hides it along with fourteen other lines while keeping the
+/// failure tail. Keeping only the failure is also wrong: the two renderings
+/// of the run would disagree about which checks passed.
+#[test]
+fn ok_sub_result_survives_the_hidden_middle() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/ok-hidden-in-middle-from-session.txt");
+    let raw = std::fs::read_to_string(path).expect("fixture");
+    let success = "OK - demo verified";
+    let failure = "[ELIFECYCLE] Command failed with exit code 1.";
+    assert!(
+        raw.lines().any(|line| line == success),
+        "fixture must carry the hazard verbatim"
+    );
+
+    let compressor = Compressor::new(Config::default());
+    let out = compressor
+        .compress("bash", &raw, false)
+        .map(|result| result.compressed)
+        .unwrap_or_else(|| raw.clone());
+
+    assert!(
+        out.contains(success),
+        "success sub-result must survive: {out}"
+    );
+    assert!(out.contains(failure), "failure tail must survive: {out}");
+    assert_eq!(
+        out.lines().rev().find(|line| !line.trim().is_empty()),
+        Some(failure),
+        "failure must remain the terminal line"
+    );
+}

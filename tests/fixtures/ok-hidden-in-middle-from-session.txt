@@ -1,0 +1,34 @@
+=== 2. harness invariants on the port's frames ===
+  frames: 4099 (1057 skeleton-band)
+  I1 band < rows:                 0
+  I2 settle gate (last frame):    0
+  I3 estimate hides own rows:     0
+  observed mid-stream row moves:  1972 frames, 6185 positions (not gated by the harness)
+  estimate error at settle: min=0 max=0 of 49 settles
+
+=== 3. port vs original demo (same inputs) ===
+  estimate: 296 same / 41 differ
+  rowCount: 260 same / 77 differ
+
+OK - demo verified
+-- stroke engines
+shot: chromium 600x400 -> /tmp/stroke-engines-XXXX/chromium.png
+shot: firefox 600x400 -> /tmp/stroke-engines-XXXX/firefox.png
+stroke-engines: ink per cell (first-last painted column)
+  chromium  old=272 (98-299)  new=0 (-1--1)  full=795 (0-299)
+  firefox   old=271 (98-299)  new=0 (-1--1)  full=792 (0-299)
+
+stroke-engines: both engines hide by fraction, not by length -- clip is the mechanism.
+-- citations (the committed database is the rebuild of the corpus)
+build-citations: up to date (172 entries from 13 files)
+-- names (built assets)
+names: 106 files read, 2 spellings clean (source and dist)
+-- fonts
+fonts: 4 faces, 335 KiB (inter-var-italic 126, inter-var 114, jetbrains-mono-var-italic 49, jetbrains-mono-var 46)
+-- bundle
+1 budget problem:
+
+  all scripts the site wrote: 1263.6 KiB raw / 366.5 KiB gz, budget 1263.4 / 366.6
+
+Budgets: scripts/bundle-budget.json. `node scripts/check-bundle.mjs --update` rewrites the numbers from this build; read the diff and let the commit message say why the number moved.
+[ELIFECYCLE] Command failed with exit code 1.

@@ -1,0 +1,125 @@
+  command -v dpkg-buildpackage && /opt/stage0/bin/rustc --version
+/usr/bin/dpkg-buildpackage
+rustc 1.102.0-nightly (59cbdee2e 2026-11-17)
+  id builder >/dev/null 2>&1 || useradd -m -s /bin/bash builder
+  su -s /bin/bash builder -c "cd $(pwd) && KADE_JOBS=4 ./scripts/build-deb.sh tod-flow"
+=== source: https://git.example.invalid/kade/tod.git ===
+=== debian overlay: /ci/src/git.example.invalid/kade/arch-pkgs/pkgs/tod-flow-deb/debian ===
+=== version 0.2.0~git20261129.7c786b84d (commit 7c786b84dbef275b648f7a831661d77609e09331) ===
+=== build (-j4) ===
+dpkg-buildpackage: info: source package tod-flow
+dpkg-buildpackage: info: source version 0.2.0~git20261129.7c786b84d
+dpkg-buildpackage: info: source distribution trixie
+dpkg-buildpackage: info: source changed by Builder <builder@example.invalid>
+dpkg-buildpackage: info: host architecture amd64
+dpkg-source --before-build .
+debian/rules clean
+dh clean
+  debian/rules override_dh_auto_clean
+make[1]: Entering directory '/tmp/tod-flow-deb-build'
+rm -rf target
+make[1]: Leaving directory '/tmp/tod-flow-deb-build'
+  dh_clean
+  rm -f debian/debhelper-build-stamp
+  rm -rf debian/.debhelper/
+  rm -f -- debian/tod-flow.substvars debian/files
+  rm -fr -- debian/tod-flow/ debian/tmp/
+debian/rules binary
+dh binary
+  dh_update_autotools_config
+  dh_autoreconf
+  debian/rules override_dh_auto_build
+make[1]: Entering directory '/tmp/tod-flow-deb-build'
+cargo build --release --locked --bin tod-flow
+warning: unused workspace dependency `async-process`
+warning: unused workspace dependency `mappy-core`
+warning: unused workspace dependency `zstd`
+warning: workspace (manifest) generated 3 warnings
+  Updating git repository `https://git.example.invalid/kade/anyhow`
+  Updating git repository `https://git.example.invalid/kade/async-channel`
+  Updating git repository `https://git.example.invalid/kade/async-executor`
+  Updating git repository `https://git.example.invalid/kade/async-fs`
+  Updating git repository `https://git.example.invalid/kade/async-io`
+  Updating git repository `https://git.example.invalid/kade/async-lock`
+  Updating git repository `https://git.example.invalid/kade/async-net`
+  Updating git repository `https://git.example.invalid/kade/blocking`
+  Updating git repository `https://git.example.invalid/kade/futures-lite`
+  Updating git repository `https://git.example.invalid/kade/r2d2`
+  Updating git repository `https://git.example.invalid/kade/rusqlite`
+  Updating git repository `https://git.example.invalid/kade/serde`
+  Updating git repository `https://git.example.invalid/kade/serde_json`
+  Updating git repository `https://git.example.invalid/kade/smol`
+  Updating git repository `https://git.example.invalid/kade/thiserror`
+  Updating git repository `https://git.example.invalid/kade/tokio`
+  Updating git repository `https://git.example.invalid/kade/tracing`
+  Updating git repository `https://git.example.invalid/kade/unicode-segmentation`
+  Updating git repository `https://git.example.invalid/kade/criterion`
+  Updating git repository `https://git.example.invalid/kade/pretty_assertions`
+  Updating git repository `https://git.example.invalid/kade/tempfile`
+  Updating git repository `https://git.example.invalid/kade/mappy`
+  Updating git repository `https://git.example.invalid/kade/clap`
+  Updating git repository `https://git.example.invalid/kade/git2-rs`
+  Updating git submodule `https://github.com/libgit2/libgit2`
+  Updating git repository `https://git.example.invalid/kade/jiff`
+  Updating git repository `https://git.example.invalid/kade/uuid`
+  Updating git repository `https://git.example.invalid/kade/ureq`
+  Updating git repository `https://git.example.invalid/kade/rayon`
+  Updating git repository `https://git.example.invalid/kade/regex`
+  Updating git repository `https://git.example.invalid/kade/tod`
+  Updating git repository `https://git.example.invalid/kade/yaml-serde`
+  Updating git repository `https://git.example.invalid/kade/hashes`
+  Updating git repository `https://git.example.invalid/kade/toml`
+  Updating git repository `https://git.example.invalid/kade/walkdir`
+  Updating git repository `https://git.example.invalid/kade/concurrent-queue`
+  Updating git repository `https://git.example.invalid/kade/event-listener-strategy`
+  Updating git repository `https://git.example.invalid/kade/futures-rs`
+  Updating git repository `https://git.example.invalid/kade/pin-project-lite`
+  Updating git repository `https://git.example.invalid/kade/async-task`
+  Updating git repository `https://git.example.invalid/kade/fastrand`
+  Updating git repository `https://git.example.invalid/kade/slab`
+  Updating git repository `https://git.example.invalid/kade/parking`
+  Updating git repository `https://git.example.invalid/kade/polling`
+  Updating git repository `https://git.example.invalid/kade/rustix`
+  Updating git repository `https://git.example.invalid/kade/autocfg`
+  Updating git repository `https://git.example.invalid/kade/windows-rs`
+  Updating git repository `https://git.example.invalid/kade/event-listener`
+  Updating git repository `https://git.example.invalid/kade/piper`
+  Updating git repository `https://git.example.invalid/kade/log`
+  Updating crates.io index
+  Updating git repository `https://git.example.invalid/kade/bitflags`
+  Updating git repository `https://git.example.invalid/kade/hashlink`
+  Updating git repository `https://git.example.invalid/kade/itoa`
+  Updating git repository `https://git.example.invalid/kade/memchr`
+  Updating git repository `https://git.example.invalid/kade/zmij`
+  Updating git repository `https://git.example.invalid/kade/async-process`
+  Updating git repository `https://git.example.invalid/kade/bytes`
+  Updating git repository `https://git.example.invalid/kade/mio`
+  Updating git repository `https://git.example.invalid/kade/parking_lot`
+  Updating git repository `https://git.example.invalid/kade/rust-libc`
+  Updating git repository `https://git.example.invalid/kade/socket2`
+  Updating git repository `https://git.example.invalid/kade/signal-hook-registry`
+  Updating git repository `https://git.example.invalid/kade/anes`
+  Updating git repository `https://git.example.invalid/kade/cast`
+  Updating git repository `https://git.example.invalid/kade/ciborium`
+  Updating git repository `https://git.example.invalid/kade/itertools`
+  Updating git repository `https://git.example.invalid/kade/num-traits`
+  Updating git repository `https://git.example.invalid/kade/oorandom`
+  Updating git repository `https://git.example.invalid/kade/page_size`
+  Updating git repository `https://git.example.invalid/kade/plotters`
+  Updating git submodule `https://git.example.invalid/kade/plotters-doc-data`
+  Updating git repository `https://git.example.invalid/kade/tinytemplate`
+  Updating git repository `https://git.example.invalid/kade/alloca`
+  Updating git repository `https://git.example.invalid/kade/once_cell`
+  Updating git repository `https://git.example.invalid/kade/getrandom`
+error: failed to get `getrandom` as a dependency of package `tempfile v3.27.0 (https://git.example.invalid/kade/tempfile#3d4c6357)`
+    ... which satisfies git dependency `tempfile` (locked to 3.27.0) of package `tod-search v0.2.0 (/tmp/tod-flow-deb-build/tod-search)`
+Caused by:
+  failed to load source for dependency `getrandom`
+Caused by:
+  unable to update https://git.example.invalid/kade/getrandom#ef807b33
+Caused by:
+  revspec 'ef807b338ba5818a80d45a4b6e310220928c6bd7' not found; class=Reference (4); code=NotFound (-3)
+make[1]: Leaving directory '/tmp/tod-flow-deb-build'
+make[1]: *** [debian/rules:18: override_dh_auto_build] Error 101
+make: *** [debian/rules:10: binary] Error 2
+dpkg-buildpackage: error: debian/rules binary subprocess returned exit status 2

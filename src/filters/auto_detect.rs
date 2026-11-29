@@ -212,25 +212,103 @@ fn log_fingerprint(line: &str) -> String {
         .join(" ")
 }
 
+/// A whole-line outcome, not the word `ok` inside prose or a test name.
+///
+/// `compress_log` promotes problem lines into its window for the same reason:
+/// a run's verdict is the thing the reader came for, and head/tail windows put
+/// it in the elided middle whenever the interesting check ran early. Keeping
+/// the failure tail while dropping `OK - demo verified` makes two renderings
+/// of one run disagree about which checks passed.
+fn is_outcome_line(line: &str) -> bool {
+    let l = line.trim_start();
+    let word = l
+        .split(|c: char| c.is_whitespace() || c == '-' || c == ':')
+        .next()
+        .unwrap_or("");
+    matches!(word, "OK" | "PASS" | "PASSED" | "SUCCESS" | "SUCCESSFULLY")
+        && (l.len() == word.len()
+            || l[word.len()..].starts_with(|c: char| c.is_whitespace() || c == '-' || c == ':'))
+}
+
 fn compress_plain_text(lines: &[&str]) -> String {
     // Simple truncation for plain text
     if lines.len() <= 20 {
         return lines.join("\n");
     }
 
+    const HEAD: usize = 10;
+    const TAIL: usize = 10;
+    const MAX_OUTCOMES: usize = 5;
+
+    // Only outcomes outside the head/tail window need promoting. Anything
+    // inside it already survives; emitting it twice would double-report.
+    let mut outcomes: Vec<&str> = Vec::new();
+    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+    for (index, line) in lines.iter().enumerate() {
+        if index < HEAD || index >= lines.len() - TAIL {
+            continue;
+        }
+        if is_outcome_line(line) && seen.insert(line.trim()) {
+            outcomes.push(line);
+            if outcomes.len() == MAX_OUTCOMES {
+                break;
+            }
+        }
+    }
+
+    let promoted = outcomes.len();
     let first = lines
         .iter()
-        .take(10)
+        .take(HEAD)
         .copied()
         .collect::<Vec<_>>()
         .join("\n");
+    let mut parts: Vec<String> = Vec::new();
+    parts.push(first);
+    for line in outcomes {
+        parts.push(line.trim().to_string());
+    }
+    let hidden = lines.len() - HEAD - TAIL - promoted;
     let last = lines
         .iter()
-        .skip(lines.len() - 10)
+        .skip(lines.len() - TAIL)
         .copied()
         .collect::<Vec<_>>()
         .join("\n");
-    let hidden = lines.len() - 20;
+    parts.push(format!("... {hidden} lines hidden ..."));
+    parts.push(last);
+    parts.join("\n")
+}
 
-    format!("{first}\n... {hidden} lines hidden ...\n{last}")
+#[cfg(test)]
+mod outcome_tests {
+    use super::*;
+
+    #[test]
+    fn whole_line_outcomes_match() {
+        for line in [
+            "OK",
+            "OK - demo verified",
+            "PASS 12/12",
+            "PASSED",
+            "SUCCESS: build complete",
+            "  OK: linked",
+        ] {
+            assert!(is_outcome_line(line), "should match: {line:?}");
+        }
+    }
+
+    #[test]
+    fn prose_and_test_names_do_not_match() {
+        for line in [
+            "runbook line 1: OK means continue",
+            "test_ok passed",
+            "ok",
+            "OKAY then continue",
+            "not OK yet",
+            "the build succeeded",
+        ] {
+            assert!(!is_outcome_line(line), "should not match: {line:?}");
+        }
+    }
 }

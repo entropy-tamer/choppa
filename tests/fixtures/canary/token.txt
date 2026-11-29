@@ -1,0 +1,2 @@
+authorization: bearer CHOPPA-CANARY-KEY-not-a-real-token
+api_key = CHOPPA-CANARY-KEY-not-a-real-key

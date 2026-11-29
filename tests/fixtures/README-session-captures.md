@@ -10,3 +10,10 @@ Four payloads copied verbatim from v3 session tool results. The role lives at
 - `vitest-repeated-failure-from-session.txt` — 1,708 bytes, 32 lines. Reconstructed from the visible lines of that same tool result, restoring the assertion, diff pair, and frame elided in each run. Not a verbatim capture; the name says so.
 
 Home paths in the captured text are neutralised; the session IDs and tool result IDs record provenance without pointing at a local checkout. The extraction and reconstruction recipes were scratch scripts, not durable tooling.
+
+## Tool-result captures
+
+- `woodpecker-cargo-clone-storm-from-tool.txt` — 7,707 bytes, 125 lines, supplied by Kade from a real `woodpecker logs` step on 2026-11-29. It holds 73 `Updating git repository` lines, two submodule updates, one crates.io index update, and one `getrandom` revspec failure. The private hostname and maintainer address are rewritten to `example.invalid`; nothing else was changed.
+- `woodpecker-short-clean-from-tool.txt` — 270 bytes, five lines. Negative control for the same filter: one update line, no failure, nothing to cut.
+
+Both are tool results rather than shell captures: the command label the compressor sees is `woodpecker logs`. The `first error:` prefix the tool had put on a `thiserror` URL is deliberately absent here; choosing the first error is the harness's job, and the crate's test asserts the real failure survives.

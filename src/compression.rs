@@ -171,6 +171,29 @@ impl Compressor {
         is_stderr: bool,
     ) -> Option<CompressionResult> {
         let start = Instant::now();
+        // Detect binary on the ORIGINAL bytes. The text filters see a sanitized
+        // copy, and  removes the NUL that made the payload binary;
+        // deciding after that step made a key-bearing blob report
+        // instead of showing its offsets.
+        let binary_why = crate::filters::binary::reasons(output.as_bytes());
+        if !binary_why.is_empty() {
+            let sanitized = self.sanitize(output);
+            let view = crate::filters::binary::render(
+                sanitized.text.as_bytes(),
+                command,
+                sanitized.report.count,
+                &binary_why,
+            );
+            let elapsed = start.elapsed();
+            let ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
+            return self.result(
+                command,
+                output,
+                &sanitized,
+                Some((view, crate::filters::binary::FILTER_NAME.to_string())),
+                ms,
+            );
+        }
         // Sanitize first: a filter must never see a credential, and a filter
         // that has already re-emitted the text cannot un-leak it.
         //

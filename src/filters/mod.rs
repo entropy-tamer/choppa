@@ -5,6 +5,7 @@ pub mod argocd;
 pub mod auto_detect;
 pub mod aws;
 pub mod azure;
+pub mod binary;
 pub mod brew;
 pub mod bun;
 pub mod cargo_build;
@@ -74,6 +75,7 @@ pub mod terraform_init;
 pub mod terraform_plan;
 pub mod tsc;
 pub mod vitest;
+pub mod woodpecker;
 pub mod yarn;
 
 use crate::config::CommandCompressionConfig;
@@ -87,6 +89,17 @@ pub fn compress(
 ) -> Option<(String, String)> {
     if output.is_empty() {
         return None;
+    }
+
+    // Binary bytes are not a text compression problem. A grep that matches a
+    // shared object arrives here with NULs and lossy-decoded runs; the first
+    // thing the model needs is an offset-addressed view, not first-five/last-five.
+    let why = binary::reasons(output.as_bytes());
+    if !why.is_empty() {
+        return Some((
+            binary::render(output.as_bytes(), command, 0, &why),
+            binary::FILTER_NAME.to_string(),
+        ));
     }
 
     // Try command-specific filters first
@@ -399,6 +412,15 @@ fn apply_command_filter(
             // the command-specific and auto-detect paths rather than silently
             // claiming a custom filter ran.
         }
+    }
+
+    // Woodpecker results are captured tool output, not a shell pipeline. The
+    // command label is `woodpecker <verb>`; decline here falls through to the
+    // generic path exactly as any other filter declining would.
+    if has_program(&command_lower, "woodpecker")
+        && let Some(compressed) = woodpecker::compress(output, is_stderr)
+    {
+        return Some((compressed, woodpecker::FILTER_NAME.to_string()));
     }
 
     // Command-specific filters
