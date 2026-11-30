@@ -77,6 +77,17 @@ static ENVIRONMENT_VALUE_RE: LazyLock<Regex> = LazyLock::new(|| {
         .expect("operation should succeed")
 });
 
+static CREDENTIAL_COLUMN_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r#"(?i)\b(client_id|client_secret|password|token|api_key)\s*(=|\||,|;|:|\t)\s*([^\s|,;=]*[0-9$][^\s|,;=]{5,})"#,
+    )
+    .expect("operation should succeed")
+});
+
+static BCRYPT_HASH_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}").expect("operation should succeed")
+});
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SanitizeReport {
     pub count: usize,
@@ -267,6 +278,20 @@ pub fn sanitize_text(text: &str) -> SanitizeResult {
         "environment-value",
         &mut report,
         |captures| format!("{}[REDACTED:environment]", &captures[1]),
+    );
+    apply_in_place(
+        &mut result,
+        &CREDENTIAL_COLUMN_RE,
+        "credential-column",
+        &mut report,
+        |captures| format!("{}{}[REDACTED:credential]", &captures[1], &captures[2]),
+    );
+    apply_in_place(
+        &mut result,
+        &BCRYPT_HASH_RE,
+        "bcrypt-hash",
+        &mut report,
+        |_| "[REDACTED:bcrypt]".to_string(),
     );
 
     SanitizeResult {

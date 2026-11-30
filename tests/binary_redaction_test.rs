@@ -12,3 +12,26 @@ fn canary_key_is_redacted_before_hex_view() {
     assert!(!result.compressed.contains("PRIVATE KEY"));
     assert!(result.compressed.contains("REDACTED"));
 }
+
+#[test]
+#[test]
+fn credential_columns_are_redacted_in_sanitized_text() {
+    let row = include_str!("fixtures/canary/credential-columns.txt");
+    let result = choppa::sanitize_text(row);
+    assert!(
+        !result
+            .text
+            .contains("CANARY-CLIENT-ID-000000000000000000000000")
+    );
+    assert!(
+        !result
+            .text
+            .contains("$2b$12$CANARYCANARYCANARYCANARYCANARYCANARYCANARYCANARYCANAR")
+    );
+    assert!(result.report.count >= 2);
+    assert!(
+        result.report.kinds.contains_key("credential-column")
+            || result.report.kinds.contains_key("credential-assignment")
+            || result.report.kinds.contains_key("bcrypt-hash")
+    );
+}
