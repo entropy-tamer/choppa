@@ -118,6 +118,34 @@ Set-Cookie: session_id=session-xyz789
 }
 
 #[test]
+fn test_redaction_jwt_and_signing_key_shapes() {
+    let canary = include_str!("fixtures/canary/jwt-shapes.txt");
+    let result = choppa::sanitize_text(canary);
+
+    assert!(!result.text.contains("CANARY-SIGNING-KEY"));
+    assert!(!result.text.contains("CANARY-JWT-SECRET"));
+    assert!(!result.text.contains("CANARY-QUOTED-SECRET"));
+    assert!(
+        !result
+            .text
+            .contains("Q0FOQVJZLVNJR05BVFVSRS1OT1QtQS1TRUNSRVQ")
+    );
+    assert!(result.report.kinds.contains_key("jwt"));
+    assert!(result.report.kinds.contains_key("credential-assignment"));
+}
+
+#[test]
+fn test_redaction_leaves_git_sha_and_plain_base64_alone() {
+    let input = "commit 0123456789abcdef0123456789abcdef01234567\n\
+                 blob SGVsbG8gd29ybGQhIFRoaXMgaXMgbm90IGEgc2VjcmV0Lg==\n\
+                 payload eyJzb21lIGpzb24gYmxvYg==\n";
+    let result = choppa::sanitize_text(input);
+
+    assert_eq!(result.text, input);
+    assert_eq!(result.report.count, 0);
+}
+
+#[test]
 fn test_redaction_when_compression_disabled() {
     let output = "password=DO_NOT_RETURN_CANARY";
     let config = Config {

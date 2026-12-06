@@ -41,6 +41,11 @@ static KNOWN_TOKEN_RE: LazyLock<Regex> = LazyLock::new(|| {
         .expect("operation should succeed")
 });
 
+static JWT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")
+        .expect("operation should succeed")
+});
+
 static BEARER_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?i)((?:authorization|proxy-authorization)\s*:\s*bearer\s+)[A-Za-z0-9._~+/=-]{12,}",
@@ -49,17 +54,17 @@ static BEARER_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static QUOTED_ASSIGNMENT_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)((?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key)\s*[:=]\s*)(["'])([^"']{6,})(["'])"#)
+    Regex::new(r#"(?i)((?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key|signing[_-]?key|jwt[_-]?secret(?:[_-][a-z0-9]+)*)\s*[:=]\s*)(["'])([^"']{6,})(["'])"#)
         .expect("operation should succeed")
 });
 
 static UNQUOTED_ASSIGNMENT_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)((?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key)\s*[:=]\s*)[^\s\"',;}\]]{6,}"#)
+    Regex::new(r#"(?i)((?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key|signing[_-]?key|jwt[_-]?secret(?:[_-][a-z0-9]+)*)\s*[:=]\s*)[^\s\"',;}\]]{6,}"#)
         .expect("operation should succeed")
 });
 
 static JSON_ASSIGNMENT_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"(?i)(\"[^\"]*(?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key)[^\"]*\"\s*:\s*\")([^\"]*)(\")"#)
+    Regex::new(r#"(?i)(\"[^\"]*(?:password|passwd|secret|token|api[_-]?key|client[_-]?secret|private[_-]?key|signing[_-]?key|jwt[_-]?secret(?:[_-][a-z0-9]+)*)[^\"]*\"\s*:\s*\")([^\"]*)(\")"#)
         .expect("operation should succeed")
 });
 
@@ -225,6 +230,9 @@ pub fn sanitize_text(text: &str) -> SanitizeResult {
         &mut report,
         |_| "[REDACTED:token]".to_string(),
     );
+    apply_in_place(&mut result, &JWT_RE, "jwt", &mut report, |_| {
+        "[REDACTED:jwt]".to_string()
+    });
     apply_in_place(
         &mut result,
         &BEARER_RE,
