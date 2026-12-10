@@ -50,7 +50,6 @@ steps:
     environment:
       CARGO_NET_OFFLINE: "false"
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-      CARGO_UNSTABLE_HEADSTART: "true"
 
   test:
     image: localhost/kade-rust:1.103
@@ -61,7 +60,6 @@ steps:
     environment:
       CARGO_NET_OFFLINE: "false"
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-      CARGO_UNSTABLE_HEADSTART: "true"
 
   # The forks are mid-migration to edition 2024 and still carry lint debt
   # from upstream, so -D warnings turns that debt into a red pipeline and
@@ -77,7 +75,6 @@ steps:
     environment:
       CARGO_NET_OFFLINE: "false"
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-      CARGO_UNSTABLE_HEADSTART: "true"
 
   # A fork's formatting drifts from the toolchain's rustfmt; report it
   # without hiding the build and test result.
@@ -91,4 +88,3 @@ steps:
     environment:
       CARGO_NET_OFFLINE: "false"
       CARGO_NET_GIT_FETCH_WITH_CLI: "true"
-      CARGO_UNSTABLE_HEADSTART: "true"
